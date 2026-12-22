@@ -2,9 +2,9 @@
 version: "v0.4"
 
 project:
-  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Dimensional Silence-Pool Phase Transition and Menu-Neologism Equilibria"
+  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: PBE Unraveling, the K * gamma_1 > 1 Verrecchia Phase Transition, and Bayesian Menu-Neologism Equilibria"
   description: >-
-    Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide) of multi-attribute verifiable disclosure on the Boolean lattice 2^[K] (doi:10.5281/zenodo.25430045): (1) optimal positive-surplus subset disclosure and exact silence characterization; (2) discrete two-channel comonotone FKG/Harris covariance nonnegativity and strictness; (3) the Verrecchia dimensional phase transition K * gamma_1 > 1 (global unraveling for K=2 uniform marginals vs. unique positive interior silence-pool roots for K=3 uniform and K=2 linear marginals); (4) failure of single-message neologism-proofness on 2^[2] with exact quadratic cutoff p = (39 + sqrt(3641))/10; and (5) exact entrant-pool equality and Bayesian pricing under menu-neologisms.
+    Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide) of multi-attribute verifiable disclosure on the Boolean lattice 2^[K] (doi:10.5281/zenodo.25430045): (1) finite K-attribute Perfect Bayesian Equilibrium (PBE) unraveling characterization via Grossman-Hart-Milgrom skeptical floor pricing, coordinatewise flat-price decomposition with maximal-cardinality tie breaking vs. subadditive bundle-cost unraveling failure, and 3-atom costly disclosure equilibrium non-existence; (2) measure-theoretic K-attribute Verrecchia silence-pool phase transition (1 < K * c * f / F implies existence of an interior Bayesian silence fixed point phi(delta) = delta) and model-level shell dichotomy separating global unraveling at K=2 uniform (phi(delta) < delta for all delta > 0) from unique interior silence equilibria at K=3 uniform and K=2 linear; (3) baseline 2^[2] disclosure equilibrium Bayesian consistency at p = (39 + sqrt(3641))/10 and complete 4-channel refutation of Farrell single-message neologisms across empty, {1}, {2}, and {1, 2}; and (4) finite-prior weighted Bayesian menu-neologism stability under NoBoundaryTie, constructive 6-type 2-item Bayesian menu resolution of the 2^[2] Carbon single-neologism failure, and boundary-tie sharpness.
   authors:
     - "Aleksei Voskresenskii"
   license: "Apache-2.0"
@@ -21,15 +21,16 @@ sources:
       - "Aleksei Voskresenskii"
     id: "https://doi.org/10.5281/zenodo.25430045"
     type: "paper"
-    location: "Theorems 1-5 (Subset Unraveling, Two-Channel Covariance, Verrecchia K*gamma_1 > 1 Phase Transition, Neologism Failure, Menu Equilibria)"
+    location: "PBE Floor Unraveling, General K * gamma_1 > 1 Phase Transition and Shell Dichotomy, 4-Channel Single-Neologism Failure on 2^[2], and Constructive Bayesian Menu-Neologism Resolution"
     relationship: "formalizes"
     license: "CC-BY-4.0"
     author_endorsement: "participated"
     note: >-
-      Formalizes optimal subset disclosure on 2^[K], two-channel comonotone covariance,
-      the dimensional phase transition K * gamma_1 > 1 separating full unraveling from
-      interior silence pools, single-message neologism failure on 2^[2], and menu-neologism
-      Bayesian pool invariance.
+      Formalizes the complete K-attribute verifiable disclosure PBE unraveling equivalence,
+      the measure-theoretic K * gamma_1 > 1 silence-pool phase transition and model-level
+      comparison of K=2 uniform, K=3 uniform, and K=2 linear laws, the 4-channel failure
+      of Farrell single-message neologisms on 2^[2], and finite-prior Bayesian menu-neologism
+      stability with an explicit 2-item menu equilibrium resolving the 2^[2] Carbon model.
   - title: "Discretionary disclosure"
     authors:
       - "Robert E. Verrecchia"
@@ -38,13 +39,31 @@ sources:
     location: "Journal of Accounting and Economics, 5:179-194, 1983"
     relationship: "background"
     note: "Foundational single-attribute costly verifiable disclosure model."
-    author_endorsement: "not-contacted" 
+    author_endorsement: "not-contacted"
+  - title: "Disclosures and verification of private information"
+    authors:
+      - "Sanford J. Grossman"
+    id: "https://doi.org/10.1086/466995"
+    type: "paper"
+    location: "Journal of Law and Economics, 24(3):461-483, 1981"
+    relationship: "background"
+    note: "Foundational skeptical-floor unraveling principle for verifiable disclosure."
+    author_endorsement: "not-applicable"
+  - title: "Meaning and credibility in cheap-talk games"
+    authors:
+      - "Joseph Farrell"
+    id: "https://doi.org/10.1006/game.1993.1029"
+    type: "paper"
+    location: "Games and Economic Behavior, 5(4):514-531, 1993"
+    relationship: "background"
+    note: "Introduces credible neologism refinements for signaling and disclosure equilibria."
+    author_endorsement: "not-applicable"
 
 related_formalizations: []
 
 status:
   scope: >-
-    Unconditionally proves all five advertised theorems in Challenge.lean (plus general Grossman-Hart-Milgrom floor existence and arbitrary-gap partial-disclosure bounds in MultiattrDisclosure/Core.lean) using zero sorry and only standard Lean axioms.
+    Unconditionally proves all four model-level disclosure equilibrium, Verrecchia phase-transition, 4-channel single-neologism refutation, and Bayesian menu-equilibrium theorems in Challenge.lean using zero sorry and only standard Lean axioms.
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -80,7 +99,10 @@ automation:
 
 fidelity:
   divergences: >-
-    none
+    The general K-attribute Verrecchia phase-transition theorem encapsulates smoothness and
+    right-differentiability of the normalized silence moments at delta = 0 in the explicit
+    Regular hypothesis structure, and connects closed-form shell moment polynomials to the
+    Bayesian conditional silence valuation phi via ShellBridge.
 
 review:
   status: "self-assessed"
@@ -95,31 +117,26 @@ review:
 alignment:
   namespace: "MultiattrDisclosure"
   statements:
-    - source: "Optimal multi-attribute subset disclosure and silence criterion"
-      lean: "MultiattrDisclosure.hard_disclosure_optimal_and_silence"
+    - source: "Verifiable disclosure PBE unraveling equivalence, flat-price decomposition, and costly obstructions"
+      lean: "MultiattrDisclosure.verifiable_disclosure_pbe_unraveling_and_obstructions"
       module: "Solution"
       status: "proved"
-      note: "Proves payoff optimality, minimal cardinality, and silence iff all w_i < 0 or gain < d."
-    - source: "Two-channel comonotone covariance decomposition"
-      lean: "MultiattrDisclosure.two_channel_covariance_nonneg"
+      note: "Proves skeptical floor existence, full-unraveling PBE iff Marginal, flat-price maximal-subset optimality vs. subadditive bundle-cost unraveling failure, and 3-atom equilibrium non-existence."
+    - source: "General K * gamma_1 > 1 Verrecchia silence-pool phase transition and model-level shell dichotomy"
+      lean: "MultiattrDisclosure.verrecchia_general_k_gamma_phase_transition_and_shell_dichotomy"
       module: "Solution"
       status: "proved"
-      note: "Proves nonnegativity and strict positivity criterion for two-channel disclosure covariance."
-    - source: "Verrecchia dimensional silence-pool phase transition K*gamma_1 > 1"
-      lean: "MultiattrDisclosure.verrecchia_dimensional_phase_transition"
+      note: "Proves interior Bayesian silence fixed-point existence whenever 1 < K * c * f / F, global absence of positive fixed points for K=2 uniform, and unique interior fixed points phi(tau * t*) = tau * t* for K=3 uniform and K=2 linear."
+    - source: "Baseline 2^[2] equilibrium Bayesian consistency and 4-channel Farrell single-neologism refutation"
+      lean: "MultiattrDisclosure.hypercube_baseline_equilibrium_and_four_channel_neologism_failure"
       module: "Solution"
       status: "proved"
-      note: "Proves absence of positive roots for K=2 uniform vs. unique positive roots for K=3 uniform and K=2 linear."
-    - source: "Failure of single-message neologism-proofness on 2^[2]"
-      lean: "MultiattrDisclosure.single_neologism_failure_on_hypercube"
+      note: "Proves Bayesian consistency at cutoffP = (39 + sqrt(3641))/10, complete impossibility of credible single-message neologisms across all four channels of 2^[2], and zero infimum neologism gap."
+    - source: "Finite-prior Bayesian menu-neologism stability, constructive 2^[2] Carbon resolution, and tie sharpness"
+      lean: "MultiattrDisclosure.bayesian_menu_neologism_stability_and_carbon_resolution"
       module: "Solution"
       status: "proved"
-      note: "Proves 5 p^2 - 39 p - 106 = 0 and strictly negative single-neologism gap across nonempty silence pools."
-    - source: "Menu-neologism pool equality and Bayesian price invariance"
-      lean: "MultiattrDisclosure.menu_neologism_pool_equality_and_bayes"
-      module: "Solution"
-      status: "proved"
-      note: "Proves StrictPool = Pool and Bayesian price preservation under NoBoundaryTie."
+      note: "Proves StrictPool = Pool and concrete bayesPoolMean preservation under NoBoundaryTie, constructs a verified 2-item Bayesian menu equilibrium resolving the 2^[2] Carbon inefficiency, and proves sharpness when NoBoundaryTie is dropped."
 
 acknowledgements: >-
   Lean 4 (v4.37.1), Mathlib4, leanprover/comparator, and the Palomar Registry maintainers.

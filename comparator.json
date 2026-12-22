@@ -2,11 +2,10 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "MultiattrDisclosure.hard_disclosure_optimal_and_silence",
-    "MultiattrDisclosure.two_channel_covariance_nonneg",
-    "MultiattrDisclosure.verrecchia_dimensional_phase_transition",
-    "MultiattrDisclosure.single_neologism_failure_on_hypercube",
-    "MultiattrDisclosure.menu_neologism_pool_equality_and_bayes"
+    "MultiattrDisclosure.verifiable_disclosure_pbe_unraveling_and_obstructions",
+    "MultiattrDisclosure.verrecchia_general_k_gamma_phase_transition_and_shell_dichotomy",
+    "MultiattrDisclosure.hypercube_baseline_equilibrium_and_four_channel_neologism_failure",
+    "MultiattrDisclosure.bayesian_menu_neologism_stability_and_carbon_resolution"
   ],
   "definition_names": [],
   "permitted_axioms": [
