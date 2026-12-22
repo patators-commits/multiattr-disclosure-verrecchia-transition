@@ -1,0 +1,17 @@
+{
+  "challenge_module": "Challenge",
+  "solution_module": "Solution",
+  "theorem_names": [
+    "MultiattrDisclosure.hard_disclosure_optimal_and_silence",
+    "MultiattrDisclosure.two_channel_covariance_nonneg",
+    "MultiattrDisclosure.verrecchia_dimensional_phase_transition",
+    "MultiattrDisclosure.single_neologism_failure_on_hypercube",
+    "MultiattrDisclosure.menu_neologism_pool_equality_and_bayes"
+  ],
+  "definition_names": [],
+  "permitted_axioms": [
+    "propext",
+    "Quot.sound",
+    "Classical.choice"
+  ]
+}
