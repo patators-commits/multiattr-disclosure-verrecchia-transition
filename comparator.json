@@ -2,10 +2,9 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "MultiattrDisclosure.verifiable_disclosure_pbe_unraveling_and_obstructions",
-    "MultiattrDisclosure.verrecchia_general_k_gamma_phase_transition_and_shell_dichotomy",
-    "MultiattrDisclosure.hypercube_baseline_equilibrium_and_four_channel_neologism_failure",
-    "MultiattrDisclosure.bayesian_menu_neologism_stability_and_carbon_resolution"
+    "MultiattrDisclosure.costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games",
+    "MultiattrDisclosure.verrecchia_ftc_phase_transition_and_three_concrete_laws",
+    "MultiattrDisclosure.unified_carbon_game_farrell_failure_and_menu_equilibrium"
   ],
   "definition_names": [],
   "permitted_axioms": [

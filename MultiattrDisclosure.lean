@@ -2,607 +2,1584 @@ module
 
 public import MultiattrDisclosure.Defs
 public import MultiattrDisclosure.Core
+public import Mathlib.Analysis.Normed.Module.Basic
+public import Mathlib.Analysis.Calculus.Deriv.Basic
+public import Mathlib.Analysis.Calculus.Deriv.Slope
+public import Mathlib.Tactic.FieldSimp
+public import Mathlib.Tactic.FinCases
+public import Mathlib.Tactic.FunProp
+public import Mathlib.Tactic.GCongr
+public import Mathlib.Tactic.Linarith
+public import Mathlib.Tactic.NormNum
+public import Mathlib.Tactic.Positivity
+public import Mathlib.Tactic.Ring
 
 @[expose] public section
 
+set_option maxHeartbeats 4000000
+set_option maxRecDepth 4096
+
 namespace MultiattrDisclosure
 
-open MeasureTheory
+noncomputable section
+
+open MeasureTheory Filter Topology
 open scoped BigOperators Classical
 
-/-! ### Bridges to `MultiattrDisclosure.Core` -/
+section Sec1
+variable {k : ℕ} {T : Type}
+lemma same_refl (v : T → Fin k → ℝ) (s : Mask k) (t : T) :
+    Same v s t t := fun _ _ => rfl
 
-private def toCoreGame {K : ℕ} {Θ : Type} [Fintype Θ] (G : Game K Θ) : Core.T1.Game K Θ :=
-  ⟨G.x, G.cost, G.weight, G.weight_pos, G.weight_sum⟩
+lemma same_full {v : T → Fin k → ℝ} {t u : T}
+    (h : Same v Finset.univ t u) :
+    Total v t = Total v u := by
+  have e : v t = v u :=
+    funext fun i => h i (Finset.mem_univ i)
+  unfold Total
+  rw [e]
 
-private lemma bayes_iff_core {K : ℕ} {Θ : Type} [Fintype Θ]
-    (G : Game K Θ) (P : Price K Θ) (σ : Θ → Mask K) :
-    Bayes G P σ ↔ Core.T1.Bayes (toCoreGame G) P σ := by
-  have hsum : ∀ t s,
-      (∑ u : Θ, if σ u = s ∧ Same G s t u then G.weight u * (gameValue G u - P t s) else 0) =
-      (∑ u : Θ, if σ u = s ∧ Core.T1.Same (toCoreGame G) s t u then
-        (toCoreGame G).weight u * (Core.T1.value (toCoreGame G) u - P t s) else 0) := by
-    intro t s
-    apply Finset.sum_congr rfl
-    intro u _
-    have hsame : Same G s t u ↔ Core.T1.Same (toCoreGame G) s t u := Iff.rfl
-    by_cases hc : σ u = s ∧ Same G s t u
-    · have hc' : σ u = s ∧ Core.T1.Same (toCoreGame G) s t u := ⟨hc.1, hsame.mp hc.2⟩
-      simp [hc, hc']
-      rfl
-    · have hc' : ¬ (σ u = s ∧ Core.T1.Same (toCoreGame G) s t u) :=
-        fun h => hc ⟨h.1, hsame.mpr h.2⟩
-      simp [hc, hc']
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+
+lemma floor_full {G : Game k T} {p : Menu k T}
+    (h : Floor G p) (t : T) :
+    p t Finset.univ = Total G.val t := by
+  obtain ⟨u, hu, he⟩ := h.attained t Finset.univ
+  exact he.symm.trans (same_full hu).symm
+
+lemma full_price [Fintype T] {G : Game k T} {P : Menu k T}
+    {C : T → Mask k} (h : PBE G P C) (t : T) :
+    P t Finset.univ = Total G.val t := by
+  obtain ⟨u, z, hu, hz, hl, hh⟩ := h.supported t Finset.univ
+  rw [← same_full hu] at hl
+  rw [← same_full hz] at hh
+  exact le_antisymm hh hl
+
+theorem unraveling [Fintype T] (G : Game k T) (p : Menu k T)
+    (h : Floor G p) :
+    (PBE G p (fun _ => Finset.univ) ↔ Marginal G p) ∧
+    ((∃ P, PBE G P (fun _ => Finset.univ)) ↔ Marginal G p) := by
+  have necessary : ∀ P, PBE G P (fun _ => Finset.univ) → Marginal G p := by
+    intro P hp t s
+    obtain ⟨u, z, hu, _, hl, _⟩ := hp.supported t s
+    have hlo := h.lower t s u hu
+    have ho := hp.optimal t s
+    unfold net at ho
+    rw [full_price hp t] at ho
+    linarith
+  have sufficient : Marginal G p → PBE G p (fun _ => Finset.univ) := by
+    intro hm
+    refine ⟨h.coherent, ?_, ?_, ?_⟩
+    · intro t s
+      obtain ⟨u, hu, he⟩ := h.attained t s
+      exact ⟨u, t, hu, same_refl _ _ _, he.le,
+        h.lower t s t (same_refl _ _ _)⟩
+    · intro t s
+      unfold net
+      rw [floor_full h]
+      linarith [hm t s]
+    · intro t
+      unfold Clear
+      apply Finset.sum_eq_zero
+      intro u _
+      split
+      · rename_i hu
+        have hs : Same G.val Finset.univ t u := hu.2
+        rw [floor_full h, same_full hs, sub_self, mul_zero]
+      · rfl
+  exact ⟨⟨necessary p, sufficient⟩,
+    ⟨fun ⟨P, hp⟩ => necessary P hp, fun hm => ⟨p, sufficient hm⟩⟩⟩
+
+lemma four_masks (s : Mask 2) :
+    s = ∅ ∨ s = {0} ∨ s = {1} ∨ s = Finset.univ := by
+  by_cases h0 : (0 : Fin 2) ∈ s
+  · by_cases h1 : (1 : Fin 2) ∈ s
+    · right; right; right
+      ext i
+      fin_cases i <;> simp [h0, h1]
+    · right; left
+      ext i
+      fin_cases i <;> simp [h0, h1]
+  · by_cases h1 : (1 : Fin 2) ∈ s
+    · right; right; left
+      ext i
+      fin_cases i <;> simp [h0, h1]
+    · left
+      ext i
+      fin_cases i <;> simp [h0, h1]
+
+
+
+/-- Cost of releasing a mask is the loss of retained bundle value. -/
+
+
+theorem mask_subadditive :
+    maskCost ∅ = 0 ∧
+    (∀ s t, maskCost (s ∪ t) ≤ maskCost s + maskCost t) ∧
+    maskCost Finset.univ < maskCost {0} + maskCost {1} := by
+  refine ⟨by norm_num [maskCost, bundleCost, min_def], ?_,
+    by norm_num [maskCost, bundleCost, min_def]⟩
+  intro s t
+  rcases four_masks s with rfl | rfl | rfl | rfl <;>
+    rcases four_masks t with rfl | rfl | rfl | rfl <;>
+    norm_num [maskCost, bundleCost, min_def]
+
+
+
+theorem bundle_failure :
+    ¬ ∃ P, PBE subadditiveBundleGame P (fun _ => Finset.univ) := by
+  rintro ⟨P, hp⟩
+  let t : Fin 2 × Fin 2 := (0, 0)
+  obtain ⟨u, z, _, _, hl, _⟩ := hp.supported t ∅
+  have hn : 0 ≤ Total subadditiveBundleGame.val u := by
+    unfold Total
+    apply Finset.sum_nonneg
+    intro i _
+    change 0 ≤ if i = 0 then (u.1.val : ℝ) else (u.2.val : ℝ)
+    split <;> positivity
+  have ho := hp.optimal t ∅
+  unfold net at ho
+  rw [full_price hp t] at ho
+  have ht : Total subadditiveBundleGame.val t = 0 := by
+    norm_num [Total, subadditiveBundleGame, t, Fin.sum_univ_two]
+  rw [ht] at ho
+  change P t ∅ - maskCost ∅ ≤ 0 - maskCost Finset.univ at ho
+  norm_num [maskCost, bundleCost, min_def] at ho
+  linarith
+
+namespace ThreeAtom
+
+
+
+
+
+
+
+lemma mix_price {v s P : ℚ} (h : BestReply v s P)
+    (a : 0 < s) (b : s < 1) : P = v-1 :=
+  le_antisymm (h.disclose b) (h.silent a)
+
+lemma silent_of_lt {v s P : ℚ} (h : BestReply v s P)
+    (a : v-1 < P) : s = 1 :=
+  le_antisymm h.le_one (not_lt.mp fun b => a.not_ge (h.disclose b))
+
+lemma disclose_of_lt {v s P : ℚ} (h : BestReply v s P)
+    (a : P < v-1) : s = 0 :=
+  le_antisymm (not_lt.mp fun b => a.not_ge (h.silent b)) h.nonneg
+
+lemma fraction {a b : ℚ} (ha : 0 < a) (hab : a < b) :
+    ∃ s : ℚ, 0 < s ∧ s < 1 ∧ b*s = a := by
+  have hb := ha.trans hab
+  refine ⟨a/b, div_pos ha hb, (div_lt_one hb).mpr hab, ?_⟩
+  field_simp
+
+theorem mixedPBE_iff (π : Fin 3 → ℚ)
+    (h0 : 0 < π 0) (h1 : 0 < π 1) (h2 : 0 < π 2) :
+    MixedPBE π ↔ 2*π 0 < π 1 ∨ 5*π 0+2*π 1 < π 2 := by
   constructor
-  · intro hb t s
-    rw [← hsum t s]
-    exact hb t s
-  · intro hb t s
-    rw [hsum t s]
-    exact hb t s
-
-private lemma pbe_iff_core {K : ℕ} {Θ : Type} [Fintype Θ]
-    (G : Game K Θ) (P : Price K Θ) (σ : Θ → Mask K) :
-    PBE G P σ ↔ Core.T1.PBE (toCoreGame G) P σ := by
-  unfold PBE Core.T1.PBE
-  rw [bayes_iff_core]
-  rfl
-
-private lemma positiveMask_eq_core {I : Type} [Fintype I] (w : I → ℝ) :
-    positiveMask w = Core.T2.positiveMask w := by
-  ext i
-  simp [positiveMask, Core.T2.positiveMask]
-
-private lemma score_eq_core {I : Type} [Fintype I] [DecidableEq I]
-    (w : I → ℝ) (s : Finset I) :
-    score w s = Core.T2.score w s := by
-  unfold score Core.T2.score
-  apply Finset.sum_congr rfl
-  intro i _
-  by_cases hi : i ∈ s <;> simp [hi]
-
-private lemma choice_eq_core {I : Type} [Fintype I] [DecidableEq I]
-    (w : I → ℝ) (d : ℝ) :
-    choice w d = Core.T2.choice w d := by
-  unfold choice Core.T2.choice
-  rw [positiveMask_eq_core]
-  have hg : gain w = Core.T2.gain w := rfl
-  rw [hg]
-
-private lemma payoff_eq_core {I : Type} [Fintype I] [DecidableEq I]
-    (w : I → ℝ) (d : ℝ) (s : Finset I) :
-    payoff w d s = Core.T2.payoff w d s := by
-  unfold payoff Core.T2.payoff
-  rw [score_eq_core]
-
-private lemma flatPrice_eq_core {I : Type} [Fintype I] [DecidableEq I]
-    (x p : I → ℝ) (s : Finset I) :
-    flatPrice x p s = Core.T2.flatPrice x p s := by
-  unfold flatPrice Core.T2.flatPrice
-  apply Finset.sum_congr rfl
-  intro i _
-  by_cases hi : i ∈ s <;> simp [hi]
-
-theorem verifiable_disclosure_pbe_unraveling_and_obstructions :
-    (∀ {K : ℕ} {Θ : Type} [Fintype Θ] (G : Game K Θ),
-      (∃ p : Price K Θ, Floor G p) ∧
-      ∀ p : Price K Θ, Floor G p →
-        ((∃ P : Price K Θ, PBE G P (fun _ => Finset.univ)) ↔ Marginal G p)) ∧
-    (∀ {I : Type} [Fintype I] [DecidableEq I] (x p c : I → ℝ) (c₀ d : ℝ),
-      0 ≤ d →
-      (∀ s : Finset I,
-        flatPrice x p s - (c₀ + ∑ i, if i ∈ s then c i else 0) =
-          (∑ i, p i) - c₀ + score (fun i => x i - p i - c i) s) ∧
-      (∀ s : Finset I,
-        payoff (fun i => x i - p i - c i) d s ≤
-          payoff (fun i => x i - p i - c i) d (choice (fun i => x i - p i - c i) d) ∧
-        (payoff (fun i => x i - p i - c i) d s =
-          payoff (fun i => x i - p i - c i) d (choice (fun i => x i - p i - c i) d) →
-          s.card ≤ (choice (fun i => x i - p i - c i) d).card)) ∧
-      (choice (fun i => x i - p i - c i) d = ∅ ↔
-        (∀ i, x i - p i - c i < 0) ∨ gain (fun i => x i - p i - c i) < d)) ∧
-    (∀ x y : ℝ, 0 < x → 0 < y → x + y - bundleCost x y < 4 / 5 * max x y) ∧
-    ¬ ∃ s q h l : ℝ, ThreeAtomSystem s q h l := by
-  refine ⟨?_, ?_, Core.T1.bundle_failure, Core.T1.three_atom_no_equilibrium⟩
-  · intro K Θ _ G
-    refine ⟨?_, ?_⟩
-    · obtain ⟨p, hp⟩ := Core.T1.floor_exists (toCoreGame G)
-      exact ⟨p, ⟨hp.attained, hp.lower⟩⟩
-    · intro p hp
-      have hcore := Core.T1.unraveling_iff (toCoreGame G) p ⟨hp.attained, hp.lower⟩
-      have hex : (∃ P : Price K Θ, PBE G P (fun _ => Finset.univ)) ↔
-          (∃ P : Price K Θ, Core.T1.PBE (toCoreGame G) P (fun _ => Finset.univ)) :=
-        exists_congr (fun P => pbe_iff_core G P (fun _ => Finset.univ))
-      exact hex.trans hcore
-  · intro I _ _ x p c c₀ d hd
-    let w : I → ℝ := fun i => x i - p i - c i
-    refine ⟨?_, ?_, ?_⟩
-    · intro s
-      rw [flatPrice_eq_core, score_eq_core]
-      have hcsum : (∑ i : I, if i ∈ s then c i else 0) =
-          (∑ i : I, @ite ℝ (i ∈ s) (Classical.propDecidable _) (c i) 0) := by
-        apply Finset.sum_congr rfl
-        intro i _
-        by_cases hi : i ∈ s <;> simp [hi]
-      convert Core.T2.flat_decomposition x p c s c₀ using 2
-    · intro s
-      rw [payoff_eq_core, choice_eq_core, payoff_eq_core]
-      exact Core.T2.hard_optimal w d hd s
-    · rw [choice_eq_core]
-      exact Core.T2.silence_iff w d
-
-/-! ### Theorem 2: Verrecchia `(K, γ₁)` Phase Transition & Shell Dichotomy -/
-
-private def toCoreLaw {Ω : Type} [MeasurableSpace Ω] {K : ℕ} (L : Law Ω K) : Core.T3.Law Ω K :=
-  ⟨L.μ, L.x, L.p, L.c, L.F, L.f, L.c_pos, L.F_pos, L.F_lt⟩
-
-private lemma silent_eq_core {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) (δ : ℝ) :
-    silent L δ = Core.T3.silent (toCoreLaw L) δ := by
-  ext ω
-  change choice (W L ω) δ = ∅ ↔ Core.T2.choice (Core.T3.W (toCoreLaw L) ω) δ = ∅
-  rw [← choice_eq_core]
-  rfl
-
-private lemma mass_eq_core {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) (δ : ℝ) :
-    mass L δ = Core.T3.mass (toCoreLaw L) δ := by
-  unfold mass Core.T3.mass
-  rw [silent_eq_core]
-  rfl
-
-private lemma numerator_eq_core {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) (δ : ℝ) :
-    numerator L δ = Core.T3.numerator (toCoreLaw L) δ := by
-  unfold numerator Core.T3.numerator
-  rw [silent_eq_core]
-  rfl
-
-private lemma phi_eq_core {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) (δ : ℝ) :
-    phi L δ = Core.T3.phi (toCoreLaw L) δ := by
-  unfold phi Core.T3.phi
-  rw [numerator_eq_core, mass_eq_core]
-
-private lemma toCoreRegular {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) (i : Fin K) (h : Regular L i) :
-    Core.T3.Regular (toCoreLaw L) i where
-  mass_zero := by rw [← mass_eq_core]; exact h.mass_zero
-  numerator_zero := by rw [← numerator_eq_core]; exact h.numerator_zero
-  mass_deriv := by
-    have hfun : Core.T3.mass (toCoreLaw L) = mass L := funext (fun δ => (mass_eq_core L δ).symm)
-    rw [hfun]
-    exact h.mass_deriv
-  band_deriv := h.band_deriv
-  remainder_deriv := by
-    have hfun : (fun δ => Core.T3.numerator (toCoreLaw L) δ -
-        ((K : ℝ) * (toCoreLaw L).c / (toCoreLaw L).F) * Core.T3.band (toCoreLaw L) i δ) =
-        (fun δ => numerator L δ - ((K : ℝ) * L.c / L.F) * band L i δ) := by
-      funext δ
-      rw [← numerator_eq_core]
-      rfl
-    rw [hfun]
-    exact h.remainder_deriv
-  continuous := by
-    have hfun : Core.T3.phi (toCoreLaw L) = phi L := funext (fun δ => (phi_eq_core L δ).symm)
-    rw [hfun]
-    exact h.continuous
-  mass_pos := fun δ hδ => by rw [← mass_eq_core]; exact h.mass_pos δ hδ
-  upper := by
-    obtain ⟨B, hB⟩ := h.upper
-    exact ⟨B, fun δ hδ => by rw [← phi_eq_core]; exact hB δ hδ⟩
-
-private lemma toCoreShell {Ω : Type} [MeasurableSpace Ω] {K : ℕ}
-    (L : Law Ω K) {M N : ℝ → ℝ} {τ cap : ℝ} (h : ShellBridge L M N τ cap) :
-    Core.T3.ShellBridge (toCoreLaw L) M N τ cap where
-  tau_pos := h.tau_pos
-  cap_pos := h.cap_pos
-  mass_formula := fun t ht hc => by rw [← mass_eq_core]; exact h.mass_formula t ht hc
-  numerator_formula := fun t ht hc => by rw [← numerator_eq_core]; exact h.numerator_formula t ht hc
-
-theorem verrecchia_general_k_gamma_phase_transition_and_shell_dichotomy :
-    (∀ {Ω : Type} [MeasurableSpace Ω] {K : ℕ} (L : Law Ω K) (i : Fin K),
-      Regular L i →
-      1 < (K : ℝ) * L.c * L.f / L.F →
-      ∃ δ : ℝ, 0 < δ ∧ 0 < mass L δ ∧ phi L δ = δ ∧
-        numerator L δ = δ * mass L δ ∧ (K : ℝ) * L.p < bundlePrice L δ) ∧
-    ((∀ k : ℕ, 1 < (k : ℝ) * (1 / 2) ↔ 3 ≤ k) ∧ (1 : ℝ) < 2 * (2 / 3)) ∧
-    (∀ {Ω : Type} [MeasurableSpace Ω] (L2 : Law Ω 2) {τ cap : ℝ},
-      ShellBridge L2 MU2 NU2 τ cap →
-      (∀ t, cap < t → phi L2 (τ * t) ≤ τ * cap) →
-      (∀ t : ℝ, 0 < t → phi L2 (τ * t) < τ * t) ∧
-      (∀ δ : ℝ, 0 < δ → phi L2 δ ≠ δ)) ∧
-    (∀ {Ω : Type} [MeasurableSpace Ω] (L3 : Law Ω 3) {τ cap : ℝ},
-      ShellBridge L3 MU3 NU3 τ cap →
-      129 / 100 ≤ cap →
-      ∃ t : ℝ, 32 / 25 < t ∧ t < 129 / 100 ∧ PU3 t = 0 ∧ phi L3 (τ * t) = τ * t ∧
-        ∀ y : ℝ, 0 < y → y ≤ cap → phi L3 (τ * y) = τ * y → y = t) ∧
-    (∀ {Ω : Type} [MeasurableSpace Ω] (L2' : Law Ω 2) {τ cap : ℝ},
-      ShellBridge L2' ML2 NL2 τ cap →
-      731 / 1000 ≤ cap →
-      ∃ t : ℝ, 73 / 100 < t ∧ t < 731 / 1000 ∧ PL2 t = 0 ∧ phi L2' (τ * t) = τ * t ∧
-        ∀ y : ℝ, 0 < y → y ≤ cap → phi L2' (τ * y) = τ * y → y = t) := by
-  refine ⟨?_, ⟨Core.T3.uniform_threshold, Core.T3.linear_threshold⟩, ?_, ?_, ?_⟩
-  · intro Ω _ K L i hreg hs
-    obtain ⟨δ, hδ, hnum, hbp⟩ := Core.T3.phase_transition (toCoreLaw L) i (toCoreRegular L i hreg) hs
-    rw [← numerator_eq_core, ← mass_eq_core] at hnum
-    have hmp : 0 < mass L δ := hreg.mass_pos δ hδ
-    have hphi : phi L δ = δ := by
-      unfold phi
-      exact (div_eq_iff hmp.ne').mpr hnum
-    exact ⟨δ, hδ, hmp, hphi, hnum, hbp⟩
-  · intro Ω _ L2 τ cap hsb hup
-    have hup' : ∀ t, cap < t → Core.T3.phi (toCoreLaw L2) (τ * t) ≤ τ * cap := by
-      intro t ht
-      rw [← phi_eq_core]
-      exact hup t ht
-    have hlt : ∀ t : ℝ, 0 < t → phi L2 (τ * t) < τ * t := by
-      intro t ht
-      rw [phi_eq_core]
-      exact Core.T3.uniform_two_global (toCoreLaw L2) (toCoreShell L2 hsb) hup' t ht
-    refine ⟨hlt, ?_⟩
-    intro δ hδ
-    have ht : 0 < δ / τ := div_pos hδ hsb.tau_pos
-    have hmul : τ * (δ / τ) = δ := mul_div_cancel₀ δ hsb.tau_pos.ne'
-    have hstrict := hlt (δ / τ) ht
-    rw [hmul] at hstrict
-    exact ne_of_lt hstrict
-  · intro Ω _ L3 τ cap hsb hcap
-    obtain ⟨t, h1, h2, hroot⟩ := Core.T3.uniform_three_bracket
-    have htpos : 0 < t := by linarith
-    have htcap : t ≤ cap := by linarith
-    have hnu : Core.T3.NU3 t = t * Core.T3.MU3 t := by
-      have hr := Core.T3.uniform_three_residual t
-      rw [hroot] at hr
+  · rintro ⟨x, y, z, P, h, hm⟩
+    have hb := h.bayes
+    rcases hm with ⟨a,b⟩ | ⟨a,b⟩ | ⟨a,b⟩
+    · have e : P = 0 := by linarith [mix_price h.br₀ a b]
+      rw [e] at hb
+      have m0 := mul_pos h0 a
+      have m1 := mul_nonneg h1.le h.br₁.nonneg
+      have m2 := mul_nonneg h2.le h.br₂.nonneg
+      exfalso
       linarith
-    have hmu : 0 < Core.T3.MU3 t := by
-      unfold Core.T3.MU3
-      positivity
-    have hfixed : phi L3 (τ * t) = τ * t := by
-      rw [phi_eq_core]
-      exact Core.T3.shell_fixed (toCoreLaw L3) (toCoreShell L3 hsb) htpos htcap hmu hnu
-    refine ⟨t, h1, h2, hroot, hfixed, ?_⟩
-    intro y hy hycap hfy
-    unfold phi at hfy
-    rw [hsb.mass_formula y hy hycap, hsb.numerator_formula y hy hycap] at hfy
-    have hmuy : 0 < MU3 y := by unfold MU3; positivity
-    have hdiv := (div_eq_iff hmuy.ne').mp hfy
-    have htau := hsb.tau_pos
-    have hnuy : Core.T3.NU3 y = y * Core.T3.MU3 y := by
-      change τ * Core.T3.NU3 y = τ * y * Core.T3.MU3 y at hdiv
-      nlinarith
-    have hry := Core.T3.uniform_three_residual y
-    have hpy : Core.T3.PU3 y = 0 := by nlinarith
-    exact Core.T3.unique_positive_root Core.T3.PU3 Core.T3.PU3_strict y t hy htpos hpy hroot
-  · intro Ω _ L2' τ cap hsb hcap
-    obtain ⟨t, h1, h2, hroot⟩ := Core.T3.linear_two_bracket
-    have htpos : 0 < t := by linarith
-    have htcap : t ≤ cap := by linarith
-    have hnl : Core.T3.NL2 t = t * Core.T3.ML2 t := by
-      have hr := Core.T3.linear_two_residual t
-      rw [hroot] at hr
+    · left
+      have e : P = 3 := by linarith [mix_price h.br₁ a b]
+      have ex := silent_of_lt h.br₀ (by linarith)
+      have ez := disclose_of_lt h.br₂ (by linarith)
+      rw [e, ex, ez] at hb
+      linarith [mul_pos h1 (sub_pos.mpr b)]
+    · right
+      have e : P = 6 := by linarith [mix_price h.br₂ a b]
+      have ex := silent_of_lt h.br₀ (by linarith)
+      have ey := silent_of_lt h.br₁ (by linarith)
+      rw [e, ex, ey] at hb
+      linarith [mul_pos h2 (sub_pos.mpr b)]
+  · rintro (hc | hc)
+    · obtain ⟨s, a, b, e⟩ := fraction
+        (by linarith : (0 : ℚ) < 2*π 0) hc
+      refine ⟨1,s,0,3,⟨?_,?_,?_,?_⟩,Or.inr (Or.inl ⟨a,b⟩)⟩
+      · exact ⟨by norm_num, le_rfl, fun _ => by norm_num,
+          fun h => absurd h (lt_irrefl _)⟩
+      · exact ⟨a.le,b.le,fun _ => by norm_num,fun _ => by norm_num⟩
+      · exact ⟨le_rfl,by norm_num,fun h => absurd h (lt_irrefl _),
+          fun _ => by norm_num⟩
+      · linarith
+    · obtain ⟨s, a, b, e⟩ := fraction
+        (by linarith : (0 : ℚ) < 5*π 0+2*π 1) hc
+      refine ⟨1,1,s,6,⟨?_,?_,?_,?_⟩,Or.inr (Or.inr ⟨a,b⟩)⟩
+      · exact ⟨by norm_num,le_rfl,fun _ => by norm_num,
+          fun h => absurd h (lt_irrefl _)⟩
+      · exact ⟨by norm_num,le_rfl,fun _ => by norm_num,
+          fun h => absurd h (lt_irrefl _)⟩
+      · exact ⟨a.le,b.le,fun _ => by norm_num,fun _ => by norm_num⟩
+      · linarith
+
+theorem uniform_no_mixed : ¬ MixedPBE (fun _ => 1/3) := by
+  rw [mixedPBE_iff _ (by norm_num) (by norm_num) (by norm_num)]
+  norm_num
+
+end ThreeAtom
+
+theorem costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games
+    [Fintype T] (G : Game k T) (p : Menu k T) (h : Floor G p) :
+    (PBE G p (fun _ => Finset.univ) ↔ Marginal G p) ∧
+    ((∃ P, PBE G P (fun _ => Finset.univ)) ↔ Marginal G p) ∧
+    (maskCost ∅ = 0 ∧
+      (∀ s t, maskCost (s ∪ t) ≤ maskCost s + maskCost t) ∧
+      maskCost Finset.univ < maskCost {0} + maskCost {1}) ∧
+    (¬ ∃ P, PBE subadditiveBundleGame P (fun _ => Finset.univ)) ∧
+    (∀ π : Fin 3 → ℚ, 0 < π 0 → 0 < π 1 → 0 < π 2 →
+      (ThreeAtom.MixedPBE π ↔
+        2*π 0 < π 1 ∨ 5*π 0+2*π 1 < π 2)) ∧
+    ¬ ThreeAtom.MixedPBE (fun _ => 1/3) :=
+  ⟨(unraveling G p h).1, (unraveling G p h).2, mask_subadditive,
+    bundle_failure, ThreeAtom.mixedPBE_iff, ThreeAtom.uniform_no_mixed⟩
+
+
+end Sec1
+
+namespace V3Internal
+
+lemma quartic_integral (f : ℝ → ℝ) (t a b c d e : ℝ)
+    (hf : ∀ x, f x = a+b*x+c*x^2+d*x^3+e*x^4) :
+    (∫ x in (0 : ℝ)..t, f x) =
+      a*t+b*t^2/2+c*t^3/3+d*t^4/4+e*t^5/5 := by
+  let P : ℝ → ℝ := fun x =>
+    a*x+b*x^2/2+c*x^3/3+d*x^4/4+e*x^5/5
+  have hd : ∀ x, HasDerivAt P (f x) x := by
+    intro x
+    rw [hf x]
+    unfold P
+    have h := hasDerivAt_id' x
+    convert ((((h.const_mul a).add
+      (((h.pow 2).const_mul b).div_const 2)).add
+      (((h.pow 3).const_mul c).div_const 3)).add
+      (((h.pow 4).const_mul d).div_const 4)).add
+      (((h.pow 5).const_mul e).div_const 5) using 1 <;> ring
+  have hc : Continuous f := by
+    rw [show f = fun x => a+b*x+c*x^2+d*x^3+e*x^4 from funext hf]
+    fun_prop
+  have h : (∫ x in (0 : ℝ)..t, f x) = P t-P 0 :=
+    intervalIntegral.integral_eq_sub_of_hasDerivAt
+      (fun x _ => hd x) (hc.intervalIntegrable _ _)
+  rw [h]
+  dsimp only [P]
+  ring
+
+lemma cubic_integral (f : ℝ → ℝ) (t a b c d : ℝ)
+    (hf : ∀ x, f x = a+b*x+c*x^2+d*x^3) :
+    (∫ x in (0 : ℝ)..t, f x) =
+      a*t+b*t^2/2+c*t^3/3+d*t^4/4 := by
+  have h := quartic_integral f t a b c d 0
+    (by intro x; rw [hf]; ring)
+  simpa using h
+
+structure IID where
+  B : ℝ
+  p : ℝ
+  c : ℝ
+  F : ℝ → ℝ
+  f : ℝ → ℝ
+  p_pos : 0 < p
+  c_pos : 0 < c
+  threshold_lt : p+c < B
+  cdf_zero : F 0 = 0
+  cdf_top : F B = 1
+  cdf_pos : 0 < F (p+c)
+  density_nonneg : ∀ x ∈ Set.Icc (0 : ℝ) B, 0 ≤ f x
+  density_cont : Continuous f
+  derivative : ∀ x ∈ Set.Icc (0 : ℝ) B, HasDerivAt F (f x) x
+  centered : (∫ x in (0 : ℝ)..(p+c), (x-p)*f x) = 0
+
+def τ (L : IID) := L.p+L.c
+
+lemma tau_pos (L : IID) : 0 < τ L := add_pos L.p_pos L.c_pos
+
+def gamma (L : IID) (n : ℕ) :=
+  (n : ℝ)*L.c*L.f (τ L)/L.F (τ L)
+
+def uniform (B p : ℝ) (hp : 0 < p) (hB : p+p < B) : IID where
+  B := B
+  p := p
+  c := p
+  F := fun x => x/B
+  f := fun _ => 1/B
+  p_pos := hp
+  c_pos := hp
+  threshold_lt := hB
+  cdf_zero := zero_div _
+  cdf_top := div_self (by linarith)
+  cdf_pos := div_pos (by linarith) (by linarith)
+  density_nonneg := fun _ _ => div_nonneg (by norm_num) (by linarith)
+  density_cont := continuous_const
+  derivative := fun x _ => (hasDerivAt_id' x).div_const B
+  centered := by
+    have h := cubic_integral (fun x => (x-p)*(1/B))
+      (p+p) (-p/B) (1/B) 0 0 (by intro x; ring)
+    rw [h]
+    ring
+
+def U : IID := uniform 10 2 (by norm_num) (by norm_num)
+
+def linearLaw : IID where
+  B := 10
+  p := 8/3
+  c := 4/3
+  F := fun x => x^2/100
+  f := fun x => x/50
+  p_pos := by norm_num
+  c_pos := by norm_num
+  threshold_lt := by norm_num
+  cdf_zero := by norm_num
+  cdf_top := by norm_num
+  cdf_pos := by norm_num
+  density_nonneg := fun _ h => div_nonneg h.1 (by norm_num)
+  density_cont := by fun_prop
+  derivative := by
+    intro x _
+    convert ((hasDerivAt_id' x).pow 2).div_const 100 using 1 <;> ring
+  centered := by
+    have h := cubic_integral
+      (fun x => (x-8/3)*(x/50)) (8/3+4/3)
+      0 (-8/150) (1/50) 0 (by intro x; ring)
+    rw [h]
+    norm_num
+
+def rho (L : IID) (z : ℝ) :=
+  τ L*L.f (τ L*z)/L.F (τ L)
+
+lemma silence_section (L : IID) {z g t : ℝ}
+    (hg : 0 ≤ g) (ht : t ≤ L.B/τ L-1) :
+    (z ∈ Set.Icc (0 : ℝ) (L.B/τ L) ∧ max (z-1) 0+g ≤ t) ↔
+    (z ∈ Set.Icc (0 : ℝ) 1 ∧ g ≤ t) ∨
+    ∃ u ∈ Set.Icc (0 : ℝ) t, z = 1+t-u ∧ g ≤ u := by
+  have hτ : 1 < L.B/τ L := by
+    apply (lt_div_iff₀ (tau_pos L)).mpr
+    rw [one_mul]
+    exact L.threshold_lt
+  constructor
+  · rintro ⟨⟨hz,_⟩,h⟩
+    by_cases h1 : z ≤ 1
+    · rw [max_eq_right (by linarith : z-1 ≤ 0)] at h
+      exact Or.inl ⟨⟨hz,h1⟩, by linarith⟩
+    · rw [max_eq_left (by linarith : 0 ≤ z-1)] at h
+      exact Or.inr ⟨1+t-z,⟨by linarith,by linarith⟩,by ring,by linarith⟩
+  · rintro (⟨⟨hz,h1⟩,h⟩ | ⟨u,⟨hu,hut⟩,he,hgu⟩)
+    · refine ⟨⟨hz,by linarith⟩,?_⟩
+      rw [max_eq_right (by linarith : z-1 ≤ 0)]
       linarith
-    have hml : 0 < Core.T3.ML2 t := by
-      unfold Core.T3.ML2 Core.T3.oneMass Core.T3.twoMass
-      positivity
-    have hfixed : phi L2' (τ * t) = τ * t := by
-      rw [phi_eq_core]
-      exact Core.T3.shell_fixed (toCoreLaw L2') (toCoreShell L2' hsb) htpos htcap hml hnl
-    refine ⟨t, h1, h2, hroot, hfixed, ?_⟩
-    intro y hy hycap hfy
-    unfold phi at hfy
-    rw [hsb.mass_formula y hy hycap, hsb.numerator_formula y hy hycap] at hfy
-    have hmly : 0 < ML2 y := by unfold ML2 oneMass twoMass; positivity
-    have hdiv := (div_eq_iff hmly.ne').mp hfy
-    have htau := hsb.tau_pos
-    have hnly : Core.T3.NL2 y = y * Core.T3.ML2 y := by
-      change τ * Core.T3.NL2 y = τ * y * Core.T3.ML2 y at hdiv
-      nlinarith
-    have hry := Core.T3.linear_two_residual y
-    have hpy : Core.T3.PL2 y = 0 := by nlinarith
-    exact Core.T3.unique_positive_root Core.T3.PL2 Core.T3.PL2_strict y t hy htpos hpy hroot
+    · refine ⟨⟨by linarith,by linarith⟩,?_⟩
+      rw [max_eq_left (by linarith : 0 ≤ z-1)]
+      linarith
 
-/-! ### Theorem 3: Baseline `2^[2]` Equilibrium & 4-Channel Single-Neologism Failure -/
+lemma upper_surplus (L : IID) (t u s : ℝ) :
+    (1+t-u-L.p/τ L)+s-t = L.c/τ L+(s-u) := by
+  have h : L.p/τ L + L.c/τ L = 1 := by
+    rw [← add_div]
+    exact div_self (tau_pos L).ne'
+  linarith
 
-private lemma massM_eq_core (z : ℝ) : massM z = Core.T4.M z := by
-  unfold massM Core.T4.M
-  by_cases h : cutoffP < z
-  · have h' : Core.T4.p < z := h
-    simp [h, h']
+def silenceIntegral (L : IID) : ℕ → ℝ → ℝ → ℝ → ℝ
+  | 0,t,a,b => a*1-b*t
+  | n+1,t,a,b =>
+      (∫ z in (0 : ℝ)..1,
+        silenceIntegral L n t (a+b*(z-L.p/τ L)) b * rho L z) +
+      (∫ u in (0 : ℝ)..t,
+        silenceIntegral L n u (a+b*(L.c/τ L)) b * rho L (1+t-u))
+
+def mass (L : IID) (n : ℕ) (δ : ℝ) :=
+  silenceIntegral L n (δ/τ L) 1 0
+
+def numerator (L : IID) (n : ℕ) (δ : ℝ) :=
+  τ L * silenceIntegral L n (δ/τ L) (δ/τ L) 1
+
+def phi (L : IID) (n : ℕ) (δ : ℝ) :=
+  numerator L n δ / mass L n δ
+
+def Moments (L : IID) (n : ℕ) (M D : ℝ → ℝ) : Prop :=
+  ∀ t a b, silenceIntegral L n t a b = a*M t-b*D t
+
+lemma moments_zero (L : IID) :
+    Moments L 0 (fun _ => 1) (fun t => t) := by
+  intro t a b
+  rfl
+
+lemma moment_formula {L : IID} {n : ℕ} {M D : ℝ → ℝ}
+    (h : Moments L n M D) (t : ℝ) :
+    mass L n (τ L*t) = M t ∧
+    numerator L n (τ L*t) = τ L*(t*M t-D t) ∧
+    phi L n (τ L*t) = τ L*(t*M t-D t)/M t := by
+  have e : τ L*t/τ L = t := by
+    apply (div_eq_iff (tau_pos L).ne').mpr
+    ring
+  unfold Moments at h
+  have hm : mass L n (τ L*t) = M t := by
+    unfold mass
+    rw [e,h]
+    ring
+  have hn : numerator L n (τ L*t) = τ L*(t*M t-D t) := by
+    unfold numerator
+    rw [e,h]
+    ring
+  exact ⟨hm,hn,by unfold phi; rw [hm,hn]⟩
+
+def Flat (L : IID) : Prop :=
+  L.p/τ L = 1/2 ∧ L.c/τ L = 1/2 ∧ ∀ z, rho L z = 1
+
+lemma flat_uniform (B p : ℝ) (hp : 0 < p) (hB : p+p < B) :
+    Flat (uniform B p hp hB) := by
+  have e : p/(p+p) = 1/2 := by
+    apply (div_eq_iff (by linarith : p+p ≠ 0)).mpr
+    ring
+  refine ⟨e,e,?_⟩
+  intro z
+  change (p+p)*(1/B)/((p+p)/B) = 1
+  rw [show (p+p)*(1/B) = (p+p)/B by ring]
+  exact div_self (div_pos (by linarith) (by linarith)).ne'
+
+lemma flatU : Flat U := flat_uniform _ _ _ _
+
+lemma uniform_step {L : IID} (hL : Flat L)
+    {n : ℕ} {M D : ℝ → ℝ} (ih : Moments L n M D)
+    (t a b : ℝ) :
+    silenceIntegral L (n+1) t a b =
+      a*M t-b*D t +
+      (∫ u in (0 : ℝ)..t, (a+b*(1/2))*M u-b*D u) := by
+  unfold Moments at ih
+  rw [silenceIntegral]
+  simp only [ih,hL.1,hL.2.1,hL.2.2,mul_one]
+  have lo := cubic_integral
+    (fun z => (a+b*(z-1/2))*M t-b*D t)
+    1 ((a-b/2)*M t-b*D t) (b*M t) 0 0 (by intro z; ring)
+  rw [lo]
+  ring
+
+def MU2 (t : ℝ) := 1+2*t+t^2/2
+def DU2 (t : ℝ) := t^2/2+t^3/6
+def NU2 (t : ℝ) := t*MU2 t-DU2 t
+def MU3 (t : ℝ) := 1+3*t+3*t^2/2+t^3/6
+def PU3 (t : ℝ) := t^3+6*t^2-12
+def DU3 (t : ℝ) := t*PU3 t/24
+def NU3 (t : ℝ) := t*MU3 t-DU3 t
+def ML2 (t : ℝ) := 1+4*t+4*t^2+4*t^3/3+t^4/6
+def PL2 (t : ℝ) := 3*t^4+20*t^3+40*t^2-30
+def DL2 (t : ℝ) := t*PL2 t/90
+def NL2 (t : ℝ) := t*ML2 t-DL2 t
+
+lemma uniform_one {L : IID} (h : Flat L) :
+    Moments L 1 (fun t => 1+t) (fun t => (t+t^2)/2) := by
+  intro t a b
+  rw [uniform_step h (moments_zero L) t a b]
+  have hi := cubic_integral (fun u => (a+b*(1/2))*1-b*u)
+    t (a+b/2) (-b) 0 0 (by intro u; ring)
+  rw [hi]
+  ring
+
+lemma uniform_two {L : IID} (h : Flat L) :
+    Moments L 2 MU2 DU2 := by
+  intro t a b
+  rw [uniform_step h (uniform_one h) t a b]
+  have hi := cubic_integral
+    (fun u => (a+b*(1/2))*(1+u)-b*((u+u^2)/2))
+    t (a+b/2) a (-b/2) 0 (by intro u; ring)
+  rw [hi]
+  unfold MU2 DU2
+  ring
+
+lemma uniform_three {L : IID} (h : Flat L) :
+    Moments L 3 MU3 DU3 := by
+  intro t a b
+  rw [uniform_step h (uniform_two h) t a b]
+  have hi := cubic_integral
+    (fun u => (a+b*(1/2))*MU2 u-b*DU2 u)
+    t (a+b/2) (2*a+b) (a/2-b/4) (-b/6)
+    (by intro u; unfold MU2 DU2; ring)
+  rw [hi]
+  unfold MU2 DU2 MU3 DU3 PU3
+  ring
+
+lemma linear_parameters :
+    linearLaw.p / τ linearLaw = 2/3 ∧
+    linearLaw.c / τ linearLaw = 1/3 ∧
+    ∀ z, rho linearLaw z = 2*z := by
+  refine ⟨by norm_num [τ, linearLaw],
+    by norm_num [τ, linearLaw], ?_⟩
+  intro z
+  unfold rho τ
+  dsimp only [linearLaw]
+  ring
+
+lemma linear_step {n : ℕ} {M D : ℝ → ℝ}
+    (ih : Moments linearLaw n M D) (t a b : ℝ) :
+    silenceIntegral linearLaw (n+1) t a b =
+      a*M t-b*D t +
+      (∫ u in (0 : ℝ)..t,
+        ((a+b*(1/3))*M u-b*D u)*(2*(1+t-u))) := by
+  unfold Moments at ih
+  rw [silenceIntegral]
+  simp only [ih, linear_parameters.1, linear_parameters.2.1,
+    linear_parameters.2.2]
+  have lo := cubic_integral
+    (fun z => ((a+b*(z-2/3))*M t-b*D t)*(2*z))
+    1 0 (2*((a-2*b/3)*M t-b*D t)) (2*b*M t) 0
+    (by intro z; ring)
+  rw [lo]
+  ring
+
+def ML1 (t : ℝ) : ℝ := 1+2*t+t^2
+
+def DL1 (t : ℝ) : ℝ := t/3+2*t^2/3+t^3/3
+
+lemma linear_one : Moments linearLaw 1 ML1 DL1 := by
+  intro t a b
+  rw [linear_step (moments_zero linearLaw) t a b]
+  have hi := cubic_integral
+    (fun u => ((a+b*(1/3))*1-b*u)*(2*(1+t-u)))
+    t (2*(a+b/3)*(1+t))
+    (-2*(a+b/3)-2*b*(1+t)) (2*b) 0
+    (by intro u; ring)
+  rw [hi]
+  unfold ML1 DL1
+  ring
+
+lemma linear_two : Moments linearLaw 2 ML2 DL2 := by
+  intro t a b
+  rw [linear_step linear_one t a b]
+  have hi := quartic_integral
+    (fun u => ((a+b*(1/3))*ML1 u-b*DL1 u)*(2*(1+t-u)))
+    t
+    (2*(a+b/3)*(1+t))
+    (2*((2*a+b/3)*(1+t)-(a+b/3)))
+    (2*((a-b/3)*(1+t)-(2*a+b/3)))
+    (2*((-b/3)*(1+t)-(a-b/3)))
+    (2*b/3)
+    (by intro u; unfold ML1 DL1; ring)
+  rw [hi]
+  unfold ML1 DL1 ML2 DL2 PL2
+  ring
+
+theorem linear_two_formula (t : ℝ) :
+    mass linearLaw 2 (τ linearLaw*t) = ML2 t ∧
+    numerator linearLaw 2 (τ linearLaw*t) =
+      τ linearLaw*NL2 t ∧
+    phi linearLaw 2 (τ linearLaw*t) =
+      τ linearLaw*NL2 t/ML2 t :=
+  moment_formula linear_two t
+
+theorem uniform_two_formula {L : IID} (h : Flat L) (t : ℝ) :
+    mass L 2 (τ L*t) = MU2 t ∧
+    numerator L 2 (τ L*t) = τ L*NU2 t ∧
+    phi L 2 (τ L*t) = τ L*NU2 t/MU2 t :=
+  moment_formula (uniform_two h) t
+
+theorem uniform_three_formula {L : IID} (h : Flat L) (t : ℝ) :
+    mass L 3 (τ L*t) = MU3 t ∧
+    numerator L 3 (τ L*t) = τ L*NU3 t ∧
+    phi L 3 (τ L*t) = τ L*NU3 t/MU3 t :=
+  moment_formula (uniform_three h) t
+
+lemma fixed_point_iff_deficit_zero
+    {L : IID} {n : ℕ} {M D : ℝ → ℝ}
+    (h : Moments L n M D) (t : ℝ) (hm : 0 < M t) :
+    phi L n (τ L*t) = τ L*t ↔ D t = 0 := by
+  rw [(moment_formula h t).2.2, div_eq_iff hm.ne']
+  constructor
+  · intro he
+    have hz : τ L * D t = 0 := by linarith
+    exact (mul_eq_zero.mp hz).resolve_left (tau_pos L).ne'
+  · intro hd
+    rw [hd]
+    ring
+
+theorem linear_positive_fixed_point (t : ℝ) (ht : 0 < t) :
+    phi linearLaw 2 (τ linearLaw*t) = τ linearLaw*t ↔
+      PL2 t = 0 := by
+  have hm : 0 < ML2 t := by
+    unfold ML2
+    positivity
+  rw [fixed_point_iff_deficit_zero linear_two t hm]
+  unfold DL2
+  constructor
+  · intro he
+    have hz : t * PL2 t = 0 := by linarith
+    exact (mul_eq_zero.mp hz).resolve_left ht.ne'
+  · intro he
+    rw [he]
+    ring
+
+theorem uniform_three_positive_fixed_point
+    {L : IID} (h : Flat L) (t : ℝ) (ht : 0 < t) :
+    phi L 3 (τ L*t) = τ L*t ↔ PU3 t = 0 := by
+  have hm : 0 < MU3 t := by
+    unfold MU3
+    positivity
+  rw [fixed_point_iff_deficit_zero (uniform_three h) t hm]
+  unfold DU3
+  constructor
+  · intro he
+    have hz : t * PU3 t = 0 := by linarith
+    exact (mul_eq_zero.mp hz).resolve_left ht.ne'
+  · intro he
+    rw [he]
+    ring
+
+/-! II. Continued: phase transition and concrete fixed-point laws. -/
+
+def Unravels (L : IID) (n : ℕ) : Prop :=
+  ∀ δ ∈ Set.Ioc (0 : ℝ) (L.B - τ L), phi L n δ < δ
+
+def PositiveFixedPoint (L : IID) (n : ℕ) (δ : ℝ) : Prop :=
+  δ ∈ Set.Ioo (0 : ℝ) (L.B - τ L) ∧ phi L n δ = δ
+
+lemma threshold_gap_pos (L : IID) : 0 < L.B - τ L :=
+  sub_pos.mpr L.threshold_lt
+
+lemma scaled_argument (L : IID) (δ : ℝ) :
+    τ L * (δ / τ L) = δ := by
+  field_simp [(tau_pos L).ne']
+
+lemma phi_of_moments {L : IID} {n : ℕ} {M D : ℝ → ℝ}
+    (h : Moments L n M D) (δ : ℝ) :
+    phi L n δ =
+      τ L * ((δ / τ L) * M (δ / τ L) - D (δ / τ L)) /
+        M (δ / τ L) := by
+  have e := (moment_formula h (δ / τ L)).2.2
+  rw [scaled_argument] at e
+  exact e
+
+lemma phi_factor_formula {L : IID} {n : ℕ} {M Q : ℝ → ℝ}
+    (h : Moments L n M (fun t => t * Q t)) :
+    phi L n = fun δ =>
+      δ * (M (δ / τ L) - Q (δ / τ L)) / M (δ / τ L) := by
+  funext δ
+  rw [phi_of_moments h]
+  have ht := (tau_pos L).ne'
+  congr 1
+  field_simp
+  <;> ring
+
+lemma phi_derivative_of_factor {L : IID} {n : ℕ} {M Q : ℝ → ℝ}
+    (h : Moments L n M (fun t => t * Q t))
+    (hm : M 0 = 1)
+    (hM : DifferentiableAt ℝ M 0)
+    (hQ : DifferentiableAt ℝ Q 0) :
+    HasDerivAt (phi L n) (1 - Q 0) 0 := by
+  rw [phi_factor_formula h, hasDerivAt_iff_tendsto_slope_zero]
+  have hd : ContinuousAt (fun t : ℝ => t / τ L) 0 := continuousAt_id.div_const _
+  have hm0 : ContinuousAt M (0 / τ L) := by simpa using hM.continuousAt
+  have hq0 : ContinuousAt Q (0 / τ L) := by simpa using hQ.continuousAt
+  have hm' : ContinuousAt (fun t : ℝ => M (t / τ L)) 0 := ContinuousAt.comp hm0 hd
+  have hq' : ContinuousAt (fun t : ℝ => Q (t / τ L)) 0 := ContinuousAt.comp hq0 hd
+  have hc : ContinuousAt (fun t : ℝ => (M (t / τ L) - Q (t / τ L)) / M (t / τ L)) 0 :=
+    (hm'.sub hq').div hm' (by simp [hm])
+  have hlim : Tendsto (fun t : ℝ => (M (t / τ L) - Q (t / τ L)) / M (t / τ L)) (𝓝[≠] 0) (𝓝 (1 - Q 0)) := by
+    simpa [hm] using hc.tendsto.mono_left nhdsWithin_le_nhds
+  refine hlim.congr' ?_
+  filter_upwards [self_mem_nhdsWithin] with t (ht : t ≠ 0)
+  simp only [zero_add, zero_mul, zero_div, sub_zero, smul_eq_mul]
+  field_simp [ht]
+
+lemma phi_zero_of_factor {L : IID} {n : ℕ} {M Q : ℝ → ℝ}
+    (h : Moments L n M (fun t => t * Q t)) :
+    phi L n 0 = 0 := by
+  rw [phi_factor_formula h]
+  simp
+
+lemma phi_lt_of_positive_deficit
+    {L : IID} {n : ℕ} {M D : ℝ → ℝ}
+    (h : Moments L n M D) (t : ℝ)
+    (hm : 0 < M t) (hd : 0 < D t) :
+    phi L n (τ L*t) < τ L*t := by
+  rw [(moment_formula h t).2.2, div_lt_iff₀ hm]
+  nlinarith [mul_pos (tau_pos L) hd]
+
+lemma phi_gt_of_negative_deficit
+    {L : IID} {n : ℕ} {M D : ℝ → ℝ}
+    (h : Moments L n M D) (t : ℝ)
+    (hm : 0 < M t) (hd : D t < 0) :
+    τ L*t < phi L n (τ L*t) := by
+  rw [(moment_formula h t).2.2, lt_div_iff₀ hm]
+  nlinarith [mul_neg_of_pos_of_neg (tau_pos L) hd]
+
+/-- A strictly super-unit derivative gives a positive interior
+    displacement on every sufficiently short right interval. -/
+lemma supercritical_displacement {f : ℝ → ℝ} {g B : ℝ}
+    (hB : 0 < B) (hf : f 0 = 0)
+    (hd : HasDerivAt f g 0) (hg : 1 < g) :
+    ∃ x ∈ Set.Ioo (0 : ℝ) B, x < f x := by
+  have hs := hasDerivAt_iff_tendsto_slope.mp hd
+  have he : ∀ᶠ x in 𝓝[≠] (0 : ℝ), 1 < slope f 0 x :=
+    hs.eventually (lt_mem_nhds hg)
+  have hsub : Set.Ioi (0 : ℝ) ⊆ ({0} : Set ℝ)ᶜ := by
+    intro x hx
+    exact (show x ≠ 0 from (show 0 < x from hx).ne')
+  have he' : ∀ᶠ x in 𝓝[>] (0 : ℝ), 1 < slope f 0 x :=
+    he.filter_mono (nhdsWithin_mono _ hsub)
+  have hb : ∀ᶠ x in 𝓝[>] (0 : ℝ), x < B :=
+    (gt_mem_nhds hB).filter_mono nhdsWithin_le_nhds
+  have hp : ∀ᶠ x in 𝓝[>] (0 : ℝ), 0 < x :=
+    self_mem_nhdsWithin
+  obtain ⟨x, hx, hxb, hxs⟩ := (hp.and (hb.and he')).exists
+  refine ⟨x, ⟨hx, hxb⟩, ?_⟩
+  rw [slope_def_field, hf, sub_zero, sub_zero] at hxs
+  exact (one_lt_div hx).mp hxs
+
+theorem supercritical_fixed_point
+    {f : ℝ → ℝ} {g B : ℝ}
+    (hB : 0 < B)
+    (hc : ContinuousOn f (Set.Icc 0 B))
+    (hf : f 0 = 0)
+    (hd : HasDerivAt f g 0)
+    (hg : 1 < g)
+    (hend : f B < B) :
+    ∃ x ∈ Set.Ioo (0 : ℝ) B, f x = x := by
+  obtain ⟨a, ⟨ha, hab⟩, hfa⟩ :=
+    supercritical_displacement hB hf hd hg
+  have hsub : Set.Icc a B ⊆ Set.Icc (0 : ℝ) B :=
+    fun _ hx => ⟨ha.le.trans hx.1, hx.2⟩
+  have hcont : ContinuousOn (fun x => f x - x) (Set.Icc a B) :=
+    (hc.mono hsub).sub continuousOn_id
+  have hz : (0 : ℝ) ∈ Set.Icc (f B - B) (f a - a) :=
+    ⟨by linarith, by linarith⟩
+  obtain ⟨x, hx, he⟩ :=
+    intermediate_value_Icc' hab.le hcont hz
+  change f x - x = 0 at he
+  have hxb : x < B := by
+    rcases hx.2.eq_or_lt with e | h
+    · subst x
+      linarith
+    · exact h
+  exact ⟨x, ⟨ha.trans_le hx.1, hxb⟩, sub_eq_zero.mp he⟩
+
+theorem iid_supercritical_fixed_point (L : IID) (n : ℕ)
+    (hc : ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)))
+    (hz : phi L n 0 = 0)
+    (hd : HasDerivAt (phi L n) (gamma L n) 0)
+    (hg : 1 < gamma L n)
+    (hend : phi L n (L.B - τ L) < L.B - τ L) :
+    ∃ δ, PositiveFixedPoint L n δ :=
+  supercritical_fixed_point (threshold_gap_pos L) hc hz hd hg hend
+
+/-- Replacing the strict terminal inequality by a weak one
+    permits the only positive fixed point to be the endpoint. -/
+theorem weak_endpoint_counterexample :
+    ∃ f : ℝ → ℝ,
+      Continuous f ∧
+      f 0 = 0 ∧
+      HasDerivAt f 2 0 ∧
+      f 1 ≤ 1 ∧
+      f 1 = 1 ∧
+      (∀ x ∈ Set.Ioo (0 : ℝ) 1, x < f x) ∧
+      ¬ ∃ x ∈ Set.Ioo (0 : ℝ) 1, f x = x := by
+  let f : ℝ → ℝ := fun x => 2*x-x^2
+  have hgt : ∀ x ∈ Set.Ioo (0 : ℝ) 1, x < f x := by
+    intro x hx
+    dsimp [f]
+    nlinarith [mul_pos hx.1 (sub_pos.mpr hx.2)]
+  refine ⟨f, by unfold f; fun_prop, by norm_num [f], ?_,
+    by norm_num [f], by norm_num [f], hgt, ?_⟩
+  · have h := hasDerivAt_id' (0 : ℝ)
+    convert (h.const_mul 2).sub (h.pow 2) using 1 <;>
+      norm_num [f]
+  · rintro ⟨x, hx, he⟩
+    exact (hgt x hx).ne he.symm
+
+/-! Critical uniform law. -/
+
+def QU2 (t : ℝ) := t/2+t^2/6
+def QU3 (t : ℝ) := PU3 t/24
+def QL2 (t : ℝ) := PL2 t/90
+
+lemma uniform_two_factor {L : IID} (h : Flat L) :
+    Moments L 2 MU2 (fun t => t * QU2 t) := by
+  intro t a b
+  rw [uniform_two h t a b]
+  unfold DU2 QU2
+  ring
+
+lemma uniform_three_factor {L : IID} (h : Flat L) :
+    Moments L 3 MU3 (fun t => t * QU3 t) := by
+  intro t a b
+  rw [uniform_three h t a b]
+  unfold DU3 QU3
+  ring
+
+lemma linear_two_factor :
+    Moments linearLaw 2 ML2 (fun t => t * QL2 t) := by
+  intro t a b
+  rw [linear_two t a b]
+  unfold DL2 QL2
+  ring
+
+lemma flat_gamma (L : IID) (h : Flat L) (n : ℕ) :
+    gamma L n = (n : ℝ)/2 := by
+  have hr := h.2.2 1
+  unfold rho at hr
+  rw [mul_one] at hr
+  have hf : L.F (τ L) ≠ 0 := L.cdf_pos.ne'
+  have he := (div_eq_iff hf).mp hr
+  have hc := (div_eq_iff (tau_pos L).ne').mp h.2.1
+  unfold gamma
+  apply (div_eq_iff hf).mpr
+  rw [hc]
+  nlinarith [congrArg (fun x : ℝ => (n : ℝ)/2*x) he]
+
+lemma gamma_U2 : gamma U 2 = 1 := by
+  rw [flat_gamma U flatU]
+  norm_num
+
+lemma gamma_U3 : gamma U 3 = 3/2 := by
+  rw [flat_gamma U flatU]
+  norm_num
+
+lemma gamma_linear_two : gamma linearLaw 2 = 4/3 := by
+  norm_num [gamma, τ, linearLaw]
+
+theorem uniform_two_derivative {L : IID} (h : Flat L) :
+    HasDerivAt (phi L 2) (gamma L 2) 0 := by
+  have hd := phi_derivative_of_factor (uniform_two_factor h)
+    (by norm_num [MU2])
+    (by unfold MU2; fun_prop)
+    (by unfold QU2; fun_prop)
+  rw [flat_gamma L h]
+  simpa [QU2] using hd
+
+theorem uniform_three_derivative {L : IID} (h : Flat L) :
+    HasDerivAt (phi L 3) (gamma L 3) 0 := by
+  have hd := phi_derivative_of_factor (uniform_three_factor h)
+    (by norm_num [MU3])
+    (by unfold MU3; fun_prop)
+    (by unfold QU3 PU3; fun_prop)
+  rw [flat_gamma L h]
+  convert hd using 1
+  norm_num [QU3, PU3]
+
+theorem linear_two_derivative :
+    HasDerivAt (phi linearLaw 2) (gamma linearLaw 2) 0 := by
+  have hd := phi_derivative_of_factor linear_two_factor
+    (by norm_num [ML2])
+    (by unfold ML2; fun_prop)
+    (by unfold QL2 PL2; fun_prop)
+  rw [gamma_linear_two]
+  convert hd using 1
+  norm_num [QL2, PL2]
+
+theorem uniform_two_strict {L : IID} (h : Flat L)
+    (δ : ℝ) (hδ : 0 < δ) :
+    phi L 2 δ < δ := by
+  let t := δ / τ L
+  have ht : 0 < t := div_pos hδ (tau_pos L)
+  have hm : 0 < MU2 t := by
+    unfold MU2
+    positivity
+  have hd : 0 < DU2 t := by
+    unfold DU2
+    positivity
+  have he := phi_lt_of_positive_deficit (uniform_two h) t hm hd
+  dsimp only [t] at he
+  rw [scaled_argument] at he
+  exact he
+
+theorem uniform_two_unravels {L : IID} (h : Flat L) :
+    Unravels L 2 :=
+  fun δ hδ => uniform_two_strict h δ hδ.1
+
+theorem uniform_two_no_positive_fixed_point {L : IID} (h : Flat L) :
+    ¬ ∃ δ, PositiveFixedPoint L 2 δ := by
+  rintro ⟨δ, hδ, he⟩
+  exact (uniform_two_strict h δ hδ.1).ne he
+
+/-! Strict monotonicity and exact rational root isolation. -/
+
+lemma PU3_strict : StrictMonoOn PU3 (Set.Ici (0 : ℝ)) := by
+  intro x hx y hy hxy
+  change 0 ≤ x at hx
+  change 0 ≤ y at hy
+  have h2 : x^2 < y^2 := by
+    nlinarith [mul_pos (sub_pos.mpr hxy)
+      (show 0 < y+x by linarith)]
+  have h3 : x^3 ≤ y^3 := by
+    gcongr
+  unfold PU3
+  linarith
+
+lemma PL2_strict : StrictMonoOn PL2 (Set.Ici (0 : ℝ)) := by
+  intro x hx y hy hxy
+  change 0 ≤ x at hx
+  change 0 ≤ y at hy
+  have h2 : x^2 < y^2 := by
+    nlinarith [mul_pos (sub_pos.mpr hxy)
+      (show 0 < y+x by linarith)]
+  have h3 : x^3 ≤ y^3 := by
+    gcongr
+  have h4 : x^4 ≤ y^4 := by
+    gcongr
+  unfold PL2
+  linarith
+
+lemma isolated_positive_root {P : ℝ → ℝ} {a b : ℝ}
+    (hc : Continuous P)
+    (hs : StrictMonoOn P (Set.Ici (0 : ℝ)))
+    (ha : 0 < a) (hab : a < b)
+    (hpa : P a < 0) (hpb : 0 < P b) :
+    ∃ r ∈ Set.Ioo a b, P r = 0 ∧
+      ∀ t : ℝ, 0 < t → (P t = 0 ↔ t = r) := by
+  obtain ⟨r, hr, he⟩ :=
+    intermediate_value_Icc hab.le hc.continuousOn
+      (show (0 : ℝ) ∈ Set.Icc (P a) (P b) from
+        ⟨hpa.le, hpb.le⟩)
+  have har : a < r := by
+    rcases hr.1.eq_or_lt with e | h
+    · subst r
+      linarith
+    · exact h
+  have hrb : r < b := by
+    rcases hr.2.eq_or_lt with e | h
+    · subst r
+      linarith
+    · exact h
+  refine ⟨r, ⟨har,hrb⟩, he, ?_⟩
+  intro t ht
+  constructor
+  · intro hp
+    exact hs.injOn ht.le (ha.trans har).le (hp.trans he.symm)
+  · rintro rfl
+    exact he
+
+theorem PU3_root :
+    ∃ r ∈ Set.Ioo (1283/1000 : ℝ) (1284/1000),
+      PU3 r = 0 ∧
+      ∀ t : ℝ, 0 < t → (PU3 t = 0 ↔ t = r) := by
+  apply isolated_positive_root
+    (by unfold PU3; fun_prop) PU3_strict
+  all_goals norm_num [PU3]
+
+theorem PL2_root :
+    ∃ r ∈ Set.Ioo (730/1000 : ℝ) (731/1000),
+      PL2 r = 0 ∧
+      ∀ t : ℝ, 0 < t → (PL2 t = 0 ↔ t = r) := by
+  apply isolated_positive_root
+    (by unfold PL2; fun_prop) PL2_strict
+  all_goals norm_num [PL2]
+
+lemma scaled_fixed_point_classification
+    {L : IID} {n : ℕ} {P : ℝ → ℝ} {r : ℝ}
+    (hfixed : ∀ t : ℝ, 0 < t →
+      (phi L n (τ L*t) = τ L*t ↔ P t = 0))
+    (hroot : ∀ t : ℝ, 0 < t → (P t = 0 ↔ t = r))
+    (δ : ℝ) (hδ : 0 < δ) :
+    phi L n δ = δ ↔ δ = τ L*r := by
+  have ht := div_pos hδ (tau_pos L)
+  have he := (hfixed _ ht).trans (hroot _ ht)
+  rw [scaled_argument] at he
+  rw [he, div_eq_iff (tau_pos L).ne']
+  rw [mul_comm r]
+
+theorem uniform_three_root :
+    ∃ r ∈ Set.Ioo (1283/1000 : ℝ) (1284/1000),
+      PU3 r = 0 ∧
+      PositiveFixedPoint U 3 (τ U*r) ∧
+      (∀ δ : ℝ, 0 < δ →
+        (phi U 3 δ = δ ↔ δ = τ U*r)) := by
+  obtain ⟨r, hr, he, hu⟩ := PU3_root
+  have hp : 0 < r := by linarith [hr.1]
+  have hf := scaled_fixed_point_classification
+    (uniform_three_positive_fixed_point flatU) hu
+  refine ⟨r, hr, he, ⟨?_, ?_⟩, hf⟩
+  · change 0 < τ U*r ∧ τ U*r < U.B - τ U
+    norm_num [τ, U, uniform]
+    constructor <;> linarith [hr.1,hr.2]
+  · exact (uniform_three_positive_fixed_point flatU r hp).mpr he
+
+theorem linear_two_root :
+    ∃ r ∈ Set.Ioo (730/1000 : ℝ) (731/1000),
+      PL2 r = 0 ∧
+      PositiveFixedPoint linearLaw 2 (τ linearLaw*r) ∧
+      (∀ δ : ℝ, 0 < δ →
+        (phi linearLaw 2 δ = δ ↔ δ = τ linearLaw*r)) := by
+  obtain ⟨r, hr, he, hu⟩ := PL2_root
+  have hp : 0 < r := by linarith [hr.1]
+  have hf := scaled_fixed_point_classification
+    linear_positive_fixed_point hu
+  refine ⟨r, hr, he, ⟨?_, ?_⟩, hf⟩
+  · change 0 < τ linearLaw*r ∧
+      τ linearLaw*r < linearLaw.B - τ linearLaw
+    norm_num [τ, linearLaw]
+    constructor <;> linarith [hr.1,hr.2]
+  · exact (linear_positive_fixed_point r hp).mpr he
+
+theorem uniform_three_unique :
+    ∃! δ, PositiveFixedPoint U 3 δ := by
+  obtain ⟨r, _, _, hf, hu⟩ := uniform_three_root
+  refine ⟨τ U*r, hf, ?_⟩
+  intro δ hδ
+  exact (hu δ hδ.1.1).mp hδ.2
+
+theorem linear_two_unique :
+    ∃! δ, PositiveFixedPoint linearLaw 2 δ := by
+  obtain ⟨r, _, _, hf, hu⟩ := linear_two_root
+  refine ⟨τ linearLaw*r, hf, ?_⟩
+  intro δ hδ
+  exact (hu δ hδ.1.1).mp hδ.2
+
+theorem uniform_three_endpoint :
+    phi U 3 (U.B - τ U) < U.B - τ U := by
+  have hm : 0 < MU3 (3/2) := by norm_num [MU3]
+  have hd : 0 < DU3 (3/2) := by norm_num [DU3, PU3]
+  have he := phi_lt_of_positive_deficit
+    (uniform_three flatU) (3/2) hm hd
+  have e : τ U * (3/2) = U.B - τ U := by
+    norm_num [τ, U, uniform]
+  rw [e] at he
+  exact he
+
+theorem linear_two_endpoint :
+    phi linearLaw 2 (linearLaw.B - τ linearLaw) <
+      linearLaw.B - τ linearLaw := by
+  have hm : 0 < ML2 (3/2) := by norm_num [ML2]
+  have hd : 0 < DL2 (3/2) := by norm_num [DL2, PL2]
+  have he := phi_lt_of_positive_deficit linear_two (3/2) hm hd
+  have e : τ linearLaw * (3/2) =
+      linearLaw.B - τ linearLaw := by
+    norm_num [τ, linearLaw]
+  rw [e] at he
+  exact he
+
+theorem uniform_three_not_unravels : ¬ Unravels U 3 := by
+  intro h
+  obtain ⟨δ, hδ, _⟩ := uniform_three_unique
+  exact (h δ ⟨hδ.1.1,hδ.1.2.le⟩).ne hδ.2
+
+theorem linear_two_not_unravels : ¬ Unravels linearLaw 2 := by
+  intro h
+  obtain ⟨δ, hδ, _⟩ := linear_two_unique
+  exact (h δ ⟨hδ.1.1,hδ.1.2.le⟩).ne hδ.2
+
+/-- The weak terminal condition also fails within the uniform IID
+    family, not merely for an abstract continuous function. -/
+theorem uniform_weak_endpoint_counterexample :
+    ∃ L : IID,
+      Flat L ∧
+      1 < gamma L 3 ∧
+      phi L 3 0 = 0 ∧
+      HasDerivAt (phi L 3) (gamma L 3) 0 ∧
+      phi L 3 (L.B - τ L) = L.B - τ L ∧
+      ¬ ∃ δ, PositiveFixedPoint L 3 δ := by
+  obtain ⟨r, hr, he, hu⟩ := PU3_root
+  have hp : 0 < r := by linarith [hr.1]
+  have hB : (2 : ℝ)+2 < 4+4*r := by linarith
+  let L := uniform (4+4*r) 2 (by norm_num) hB
+  have hL : Flat L := flat_uniform _ _ _ _
+  have hgap : L.B - τ L = τ L*r := by
+    change 4+4*r-(2+2) = (2+2)*r
+    ring
+  refine ⟨L, hL, ?_,
+    phi_zero_of_factor (uniform_three_factor hL),
+    uniform_three_derivative hL, ?_, ?_⟩
+  · rw [flat_gamma L hL]
+    norm_num
+  · rw [hgap]
+    exact (uniform_three_positive_fixed_point hL r hp).mpr he
+  · rintro ⟨δ, hδ, hf⟩
+    have hc := scaled_fixed_point_classification
+      (uniform_three_positive_fixed_point hL) hu δ hδ.1
+    have hδr := hc.mp hf
+    exact hδ.2.ne (hδr.trans hgap.symm)
+
+/-- General supercritical IVT implication and the three concrete
+    laws, with normalized rational isolating intervals. -/
+theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
+    (∀ (L : IID) (n : ℕ),
+      ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)) →
+      phi L n 0 = 0 →
+      HasDerivAt (phi L n) (gamma L n) 0 →
+      1 < gamma L n →
+      phi L n (L.B - τ L) < L.B - τ L →
+      ∃ δ, PositiveFixedPoint L n δ) ∧
+    (∃ L : IID,
+      Flat L ∧
+      1 < gamma L 3 ∧
+      phi L 3 0 = 0 ∧
+      HasDerivAt (phi L 3) (gamma L 3) 0 ∧
+      phi L 3 (L.B - τ L) = L.B - τ L ∧
+      ¬ ∃ δ, PositiveFixedPoint L 3 δ) ∧
+    (gamma U 2 = 1 ∧
+      phi U 2 0 = 0 ∧
+      HasDerivAt (phi U 2) (gamma U 2) 0 ∧
+      Unravels U 2 ∧
+      ¬ ∃ δ, PositiveFixedPoint U 2 δ) ∧
+    (gamma U 3 = 3/2 ∧
+      phi U 3 0 = 0 ∧
+      HasDerivAt (phi U 3) (gamma U 3) 0 ∧
+      phi U 3 (U.B - τ U) < U.B - τ U ∧
+      ¬ Unravels U 3 ∧
+      (∃! δ, PositiveFixedPoint U 3 δ) ∧
+      ∃ r ∈ Set.Ioo (1283/1000 : ℝ) (1284/1000),
+        PU3 r = 0 ∧
+        PositiveFixedPoint U 3 (τ U*r) ∧
+        ∀ δ : ℝ, 0 < δ →
+          (phi U 3 δ = δ ↔ δ = τ U*r)) ∧
+    (gamma linearLaw 2 = 4/3 ∧
+      phi linearLaw 2 0 = 0 ∧
+      HasDerivAt (phi linearLaw 2) (gamma linearLaw 2) 0 ∧
+      phi linearLaw 2 (linearLaw.B - τ linearLaw) <
+        linearLaw.B - τ linearLaw ∧
+      ¬ Unravels linearLaw 2 ∧
+      (∃! δ, PositiveFixedPoint linearLaw 2 δ) ∧
+      ∃ r ∈ Set.Ioo (730/1000 : ℝ) (731/1000),
+        PL2 r = 0 ∧
+        PositiveFixedPoint linearLaw 2 (τ linearLaw*r) ∧
+        ∀ δ : ℝ, 0 < δ →
+          (phi linearLaw 2 δ = δ ↔ δ = τ linearLaw*r)) :=
+  ⟨iid_supercritical_fixed_point,
+    uniform_weak_endpoint_counterexample,
+    ⟨gamma_U2,
+      phi_zero_of_factor (uniform_two_factor flatU),
+      uniform_two_derivative flatU,
+      uniform_two_unravels flatU,
+      uniform_two_no_positive_fixed_point flatU⟩,
+    ⟨gamma_U3,
+      phi_zero_of_factor (uniform_three_factor flatU),
+      uniform_three_derivative flatU,
+      uniform_three_endpoint,
+      uniform_three_not_unravels,
+      uniform_three_unique,
+      uniform_three_root⟩,
+    ⟨gamma_linear_two,
+      phi_zero_of_factor linear_two_factor,
+      linear_two_derivative,
+      linear_two_endpoint,
+      linear_two_not_unravels,
+      linear_two_unique,
+      linear_two_root⟩⟩
+
+
+
+def toData (L : IID) : MultiattrDisclosure.IIDData :=
+  ⟨L.B, L.p, L.c, L.F, L.f⟩
+
+lemma toData_valid (L : IID) : MultiattrDisclosure.IsValidIID (toData L) :=
+  ⟨L.p_pos, L.c_pos, L.threshold_lt, L.cdf_zero, L.cdf_top, L.cdf_pos,
+   L.density_nonneg, L.density_cont, L.derivative, L.centered⟩
+
+def ofData (L : MultiattrDisclosure.IIDData) (h : MultiattrDisclosure.IsValidIID L) : IID :=
+  ⟨L.B, L.p, L.c, L.F, L.f, h.p_pos, h.c_pos, h.threshold_lt, h.cdf_zero, h.cdf_top,
+   h.cdf_pos, h.density_nonneg, h.density_cont, h.derivative, h.centered⟩
+
+@[simp] lemma toData_B (L : IID) : (toData L).B = L.B := rfl
+@[simp] lemma tau_toData (L : IID) : MultiattrDisclosure.τ (toData L) = τ L := rfl
+@[simp] lemma gamma_toData (L : IID) (n : ℕ) : MultiattrDisclosure.gamma (toData L) n = gamma L n := rfl
+
+lemma silenceIntegral_toData (L : IID) :
+    ∀ n t a b, MultiattrDisclosure.silenceIntegral (toData L) n t a b = silenceIntegral L n t a b
+  | 0, _, _, _ => rfl
+  | n + 1, t, a, b => by
+    unfold MultiattrDisclosure.silenceIntegral silenceIntegral MultiattrDisclosure.rho rho
+    rw [tau_toData]
+    simp only [silenceIntegral_toData L n]
     rfl
-  · have h' : ¬ Core.T4.p < z := h
-    simp [h, h']
 
-private lemma numN_eq_core (z : ℝ) : numN z = Core.T4.N z := by
-  unfold numN Core.T4.N
+lemma phi_toData (L : IID) (n : ℕ) :
+    MultiattrDisclosure.phi (toData L) n = phi L n := by
+  funext δ
+  unfold MultiattrDisclosure.phi phi MultiattrDisclosure.numerator numerator MultiattrDisclosure.mass mass
+  rw [tau_toData, silenceIntegral_toData, silenceIntegral_toData]
+
+end V3Internal
+
+theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
+    (∀ (L : IIDData) (n : ℕ),
+      IsValidIID L →
+      ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)) →
+      phi L n 0 = 0 →
+      HasDerivAt (phi L n) (gamma L n) 0 →
+      1 < gamma L n →
+      phi L n (L.B - τ L) < L.B - τ L →
+      ∃ δ, PositiveFixedPoint L n δ) ∧
+    (∃ L : IIDData,
+      IsValidIID L ∧
+      Flat L ∧
+      1 < gamma L 3 ∧
+      phi L 3 0 = 0 ∧
+      HasDerivAt (phi L 3) (gamma L 3) 0 ∧
+      phi L 3 (L.B - τ L) = L.B - τ L ∧
+      ¬ ∃ δ, PositiveFixedPoint L 3 δ) ∧
+    IsValidIID U ∧
+    IsValidIID linearLaw ∧
+    (gamma U 2 = 1 ∧
+      phi U 2 0 = 0 ∧
+      HasDerivAt (phi U 2) (gamma U 2) 0 ∧
+      Unravels U 2 ∧
+      ¬ ∃ δ, PositiveFixedPoint U 2 δ) ∧
+    (gamma U 3 = 3 / 2 ∧
+      phi U 3 0 = 0 ∧
+      HasDerivAt (phi U 3) (gamma U 3) 0 ∧
+      phi U 3 (U.B - τ U) < U.B - τ U ∧
+      ¬ Unravels U 3 ∧
+      (∃! δ, PositiveFixedPoint U 3 δ) ∧
+      ∃ r ∈ Set.Ioo (1283 / 1000 : ℝ) (1284 / 1000),
+        PU3 r = 0 ∧
+        PositiveFixedPoint U 3 (τ U * r) ∧
+        ∀ δ : ℝ, 0 < δ →
+          (phi U 3 δ = δ ↔ δ = τ U * r)) ∧
+    (gamma linearLaw 2 = 4 / 3 ∧
+      phi linearLaw 2 0 = 0 ∧
+      HasDerivAt (phi linearLaw 2) (gamma linearLaw 2) 0 ∧
+      phi linearLaw 2 (linearLaw.B - τ linearLaw) <
+        linearLaw.B - τ linearLaw ∧
+      ¬ Unravels linearLaw 2 ∧
+      (∃! δ, PositiveFixedPoint linearLaw 2 δ) ∧
+      ∃ r ∈ Set.Ioo (730 / 1000 : ℝ) (731 / 1000),
+        PL2 r = 0 ∧
+        PositiveFixedPoint linearLaw 2 (τ linearLaw * r) ∧
+        ∀ δ : ℝ, 0 < δ →
+          (phi linearLaw 2 δ = δ ↔ δ = τ linearLaw * r)) := by
+  have hMain := V3Internal.verrecchia_ftc_phase_transition_and_three_concrete_laws
+  have hU_eq : U = V3Internal.toData V3Internal.U := rfl
+  have hLin_eq : linearLaw = V3Internal.toData V3Internal.linearLaw := rfl
+  have hPU3 : PU3 = V3Internal.PU3 := rfl
+  have hPL2 : PL2 = V3Internal.PL2 := rfl
+  refine ⟨?_, ?_, V3Internal.toData_valid V3Internal.U,
+    V3Internal.toData_valid V3Internal.linearLaw, ?_, ?_, ?_⟩
+  · intro L n hv hc hz hd hg hend
+    let Li := V3Internal.ofData L hv
+    have htd : V3Internal.toData Li = L := by cases L; rfl
+    have hphi : V3Internal.phi Li n = phi L n := by
+      rw [← V3Internal.phi_toData Li n, htd]
+    have htau : V3Internal.τ Li = τ L := rfl
+    have hB : Li.B = L.B := rfl
+    have hgam : V3Internal.gamma Li n = gamma L n := rfl
+    have hres := V3Internal.iid_supercritical_fixed_point Li n
+      (by rw [hphi, hB, htau]; exact hc)
+      (by rw [hphi]; exact hz)
+      (by rw [hphi, hgam]; exact hd)
+      (by rw [hgam]; exact hg)
+      (by rw [hphi, hB, htau]; exact hend)
+    obtain ⟨δ, hδ⟩ := hres
+    exact ⟨δ, by rw [← hB, ← htau] at *; exact hδ.1, by rw [← hphi]; exact hδ.2⟩
+  · obtain ⟨Li, hfl, hg, hz, hd, hend, hno⟩ := hMain.2.1
+    refine ⟨V3Internal.toData Li, V3Internal.toData_valid Li, ?_, ?_, ?_, ?_, ?_, ?_⟩
+    · exact hfl
+    · exact hg
+    · simpa [V3Internal.phi_toData] using hz
+    · simpa [V3Internal.phi_toData] using hd
+    · simpa [V3Internal.phi_toData] using hend
+    · intro ⟨δ, hδ1, hδ2⟩
+      exact hno ⟨δ, hδ1, by simpa [V3Internal.phi_toData] using hδ2⟩
+  · obtain ⟨g2, z2, d2, u2, n2⟩ := hMain.2.2.1
+    have hp := V3Internal.phi_toData V3Internal.U 2
+    refine ⟨by simpa [hU_eq] using g2, by simpa [hU_eq, hp] using z2, by simpa [hU_eq, hp] using d2, ?_, ?_⟩
+    · intro δ hδ
+      simpa [hU_eq, hp] using u2 δ hδ
+    · rintro ⟨δ, h1, h2⟩
+      exact n2 ⟨δ, h1, by simpa [hU_eq, hp] using h2⟩
+  · obtain ⟨g3, z3, d3, e3, nu3, uniq3, r, hr, hpr, hfp, hiff⟩ := hMain.2.2.2.1
+    have hp := V3Internal.phi_toData V3Internal.U 3
+    refine ⟨by simpa [hU_eq] using g3, by simpa [hU_eq, hp] using z3, by simpa [hU_eq, hp] using d3,
+      by simpa [hU_eq, hp] using e3, ?_, ?_, r, hr, hpr, ?_, ?_⟩
+    · intro hu
+      exact nu3 (fun δ hδ => by simpa [hU_eq, hp] using hu δ hδ)
+    · obtain ⟨δ, ⟨h1, h2⟩, hun⟩ := uniq3
+      refine ⟨δ, ⟨h1, by simpa [hU_eq, hp] using h2⟩, ?_⟩
+      intro y ⟨hy1, hy2⟩
+      exact hun y ⟨hy1, by simpa [hU_eq, hp] using hy2⟩
+    · exact ⟨by simpa [hU_eq] using hfp.1, by simpa [hU_eq, hp] using hfp.2⟩
+    · intro δ hδ
+      simpa [hU_eq, hp] using hiff δ hδ
+  · obtain ⟨gl, zl, dl, el, nul, uniql, r, hr, hpr, hfp, hiff⟩ := hMain.2.2.2.2
+    have hp := V3Internal.phi_toData V3Internal.linearLaw 2
+    refine ⟨by simpa [hLin_eq] using gl, by simpa [hLin_eq, hp] using zl, by simpa [hLin_eq, hp] using dl,
+      by simpa [hLin_eq, hp] using el, ?_, ?_, r, hr, hpr, ?_, ?_⟩
+    · intro hu
+      exact nul (fun δ hδ => by simpa [hLin_eq, hp] using hu δ hδ)
+    · obtain ⟨δ, ⟨h1, h2⟩, hun⟩ := uniql
+      refine ⟨δ, ⟨h1, by simpa [hLin_eq, hp] using h2⟩, ?_⟩
+      intro y ⟨hy1, hy2⟩
+      exact hun y ⟨hy1, by simpa [hLin_eq, hp] using hy2⟩
+    · exact ⟨by simpa [hLin_eq] using hfp.1, by simpa [hLin_eq, hp] using hfp.2⟩
+    · intro δ hδ
+      simpa [hLin_eq, hp] using hiff δ hδ
+
+namespace CarbonUnified
+
+private theorem cutFacts :
+    5 * cutoffP ^ 2 - 39 * cutoffP - 106 = 0 ∧
+    63 + 11 * (cutoffP - 19 / 5) = cutoffP * (7 + (cutoffP - 19 / 5)) ∧
+    993 / 100 < cutoffP ∧ cutoffP < 10 := by
+  have e := Real.sq_sqrt (show (0 : ℝ) ≤ 3641 by norm_num)
+  have n := Real.sqrt_nonneg (3641 : ℝ)
+  have l : (603 : ℝ) / 10 < Real.sqrt 3641 := by nlinarith
+  have u : Real.sqrt 3641 < 61 := by nlinarith
+  unfold cutoffP
+  refine ⟨?_, ?_, ?_, ?_⟩ <;> nlinarith
+
+private theorem moment (z : ℝ) (hm : 0 < massM z) :
+    numN z < z * massM z := by
+  obtain ⟨e, _, l, _⟩ := cutFacts
   by_cases h : cutoffP < z
-  · have h' : Core.T4.p < z := h
-    simp [h, h']
-    rfl
-  · have h' : ¬ Core.T4.p < z := h
-    simp [h, h']
+  · simp only [massM, numN, if_pos h, upperH]
+    rcases le_total 7 (z - 19 / 5) with k | k
+    · rw [min_eq_left k]; linarith
+    · rw [min_eq_right k]
+      have d := mul_pos (sub_pos.mpr h)
+        (show 0 < z + cutoffP - 39 / 5 by linarith)
+      nlinarith only [d, e]
+  · simp [massM, h] at hm
 
-private lemma silenceMass_eq_core (a w Q : ℝ) :
-    silenceMass a w Q = Core.T4.silenceMass a w Q := by
-  unfold silenceMass Core.T4.silenceMass
-  rw [massM_eq_core, massM_eq_core]
-  rfl
+private theorem silence (a w : ℝ) (hp : CarbonParams a w) (Q : ℝ) :
+    ¬ CredibleSilenceNeologism a w Q := by
+  rintro ⟨hm, h⟩
+  have hq := (le_div_iff₀ hm).mp h
+  unfold silenceMass silenceNumerator at hq
+  unfold silenceMass at hm
+  obtain ⟨_, _, l, u⟩ := cutFacts
+  have ha : a ≤ 1 := by rcases hp with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> norm_num
+  have hw : 0 < 1 - w := by
+    rcases hp with ⟨_, rfl⟩ | ⟨_, rfl⟩ <;> norm_num
+  by_cases hb : cutoffP < Q - cutoffB
+  · have b : 1677 / 100 < Q := by unfold cutoffB at hb; linarith
+    have e : massM (Q - a) = 14 ∧ numN (Q - a) = 140 := by
+      have j : cutoffP < Q - a := by linarith
+      have k : 7 ≤ Q - a - 19 / 5 := by linarith
+      norm_num [massM, numN, j, upperH, min_eq_left k]
+    rw [e.1, e.2] at hq
+    have f : 7 ≤ massM (Q - cutoffB) ∧ massM (Q - cutoffB) ≤ Q - 91 / 25 ∧
+        numN (Q - cutoffB) = 11 * massM (Q - cutoffB) - 14 := by
+      simp only [massM, numN, if_pos hb, upperH]
+      unfold cutoffB
+      have v : 0 ≤ min 7 (Q - 171 / 25 - 19 / 5) :=
+        le_min (by norm_num) (by linarith)
+      have j := min_le_right (7 : ℝ) (Q - 171 / 25 - 19 / 5)
+      exact ⟨by linarith, by linarith, by ring⟩
+    obtain ⟨m, k, n⟩ := f
+    rw [n] at hq
+    have d := mul_nonneg (sub_nonneg.mpr b.le) (sub_nonneg.mpr m)
+    rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;>
+      nlinarith only [hq, d, k, b]
+  · have z : massM (Q - cutoffB) = 0 := by simp [massM, hb]
+    have n : numN (Q - cutoffB) = 0 := by simp [numN, hb]
+    rw [z, n] at hq
+    rw [z] at hm
+    have p : 0 < massM (Q - a) := by
+      apply pos_of_mul_pos_right _ hw.le
+      linarith
+    have d := mul_lt_mul_of_pos_left (moment _ p) hw
+    nlinarith only [d, hq]
 
-private lemma silenceNumerator_eq_core (a w Q : ℝ) :
-    silenceNumerator a w Q = Core.T4.silenceNumerator a w Q := by
-  unfold silenceNumerator Core.T4.silenceNumerator
-  rw [numN_eq_core, massM_eq_core, numN_eq_core, massM_eq_core]
-  rfl
+private theorem coordOne (a w : ℝ) (hp : CarbonParams a w) (x q : ℝ) :
+    ¬ CredibleCoord1Neologism a w x q := by
+  rintro ⟨hx, hm, h⟩
+  have hq := (le_div_iff₀ hm).mp h
+  obtain ⟨_, _, l, u⟩ := cutFacts
+  have ha : a ≤ 1 := by rcases hp with ⟨rfl, _⟩ | ⟨rfl, _⟩ <;> norm_num
+  have xl : 9 ≤ x := by rcases hx with rfl | rfl <;> norm_num
+  have xu : x ≤ 11 := by rcases hx with rfl | rfl <;> norm_num
+  by_cases hb : cutoffB < q
+  · by_cases j : q ≤ 10
+    · have b : 171 / 25 < q := hb
+      have lo : 9 / 2 ≤ hits x a q := by
+        unfold hits lengthBelow
+        rw [if_pos (show a < q by linarith)]
+        refine le_min (by norm_num) (le_trans ?_ (le_max_right _ _))
+        linarith
+      have hi : hits x cutoffB q ≤ 41 / 10 := by
+        unfold hits lengthBelow
+        rw [if_pos hb]
+        refine le_trans (min_le_right _ _) (max_le (by norm_num) ?_)
+        unfold cutoffB
+        linarith
+      have d := (mul_lt_mul_of_pos_right hb hm).trans_le hq
+      unfold partialMass partialNumerator at d
+      unfold cutoffB at hi d
+      rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> nlinarith only [d, lo, hi]
+    · have d := (mul_lt_mul_of_pos_right (lt_of_not_ge j) hm).trans_le hq
+      have p : 0 ≤ hits x a q := by
+        unfold hits lengthBelow
+        split
+        · exact le_min (by norm_num) (le_max_left _ _)
+        · exact le_rfl
+      unfold partialMass partialNumerator at d
+      rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> nlinarith only [d, p]
+  · have z : hits x cutoffB q = 0 := by simp [hits, hb]
+    have k : a < q := by
+      by_contra hn
+      have e : hits x a q = 0 := by simp [hits, hn]
+      simp [partialMass, z, e] at hm
+    have d := (mul_lt_mul_of_pos_right k hm).trans_le hq
+    unfold partialMass partialNumerator at d
+    rw [z] at d
+    nlinarith only [d]
 
-private lemma hits_eq_core (x u q : ℝ) : hits x u q = Core.T4.hits x u q := by
-  unfold hits Core.T4.hits
-  by_cases h : u < q <;> simp [h]
-  rfl
 
-private lemma partialMass_eq_core (a w x q : ℝ) :
-    partialMass a w x q = Core.T4.partialMass a w x q := by
-  unfold partialMass Core.T4.partialMass
-  rw [hits_eq_core, hits_eq_core]
-  rfl
+private theorem stable : MenuStability := by
+  intro Θ S inst w v A B C a b hab _ he nt s hs hn
+  have e : StrictPool A B C a b s = Pool b s := by
+    ext t
+    change (b t = s ∧ A (a t) - C t (a t) < B (b t) - C t (b t)) ↔ b t = s
+    refine ⟨And.left, fun h => ⟨h, ?_⟩⟩
+    rcases (he.1 t (a t)).eq_or_lt with k | k
+    · have j := nt t (a t) k (show Improves A B (b t) by rw [h]; exact hs)
+      unfold Improves at j
+      linarith
+    · linarith [hab (a t)]
+  rw [e]
+  exact ⟨hn, rfl, he.2 s hn⟩
 
-private lemma partialNumerator_eq_core (a w x q : ℝ) :
-    partialNumerator a w x q = Core.T4.partialNumerator a w x q := by
-  unfold partialNumerator Core.T4.partialNumerator
-  rw [hits_eq_core, hits_eq_core]
-  rfl
 
-private lemma lowCost_eq_core (a : ℝ) : lowCost a = Core.T4.lowCost a := by
-  unfold lowCost Core.T4.lowCost
-  by_cases h : a = 0 <;> simp [h]
+private theorem means (a w : ℝ) (hp : CarbonParams a w) (s : Fin 2) :
+    bayesPoolMean (carbonWeight a w) (carbonVal a) (Pool carbonMenuChoice s) =
+      carbonPoolMenu s := by
+  obtain ⟨e, _, l, h⟩ := cutFacts
+  have u : (Finset.univ : Finset CarbonType) =
+      {(0,false),(0,true),(1,false),(1,true),(2,false),(2,true)} := by
+    ext ⟨i,b⟩
+    fin_cases i <;> cases b <;> simp
+  unfold bayesPoolMean
+  refine (div_eq_iff (ne_of_gt ?_)).2 ?_
+  all_goals
+    rcases hp with ⟨rfl, rfl⟩ | ⟨rfl, rfl⟩ <;> fin_cases s <;>
+      norm_num [u, Pool, carbonMenuChoice, carbonWeight, carbonVal, carbonRegionMass,
+        carbonRegionX1, carbonPoolMenu, menu, priorTarget] <;> nlinarith only [e, l, h]
 
-theorem hypercube_baseline_equilibrium_and_four_channel_neologism_failure :
+theorem unified_carbon_game_farrell_failure_and_menu_equilibrium (G : CarbonInstance) :
+    let a := G.a; let w := G.w; let c₂ := G.c₂
     (5 * cutoffP ^ 2 - 39 * cutoffP - 106 = 0 ∧
       63 + 11 * (cutoffP - 19 / 5) = cutoffP * (7 + (cutoffP - 19 / 5))) ∧
-    (∀ a w : ℝ, Carbon a w →
-      (1 - w) * a + w * 10 = priorTarget ∧
-      max a (a - lowCost a) = a ∧
-      max a (10 - 79 / 25) = cutoffB ∧
-      a < cutoffB ∧ cutoffB < priorTarget ∧
-      (∀ Q : ℝ, ¬ CredibleSilenceNeologism a w Q) ∧
-      (∀ x₁ q : ℝ, ¬ CredibleCoord1Neologism a w x₁ q) ∧
-      (∀ x₂ c₂ price₂ q : ℝ,
-        ¬ CredibleCoord2Neologism (max price₂ (x₂ - c₂) + c₂ - x₂) q) ∧
-      (∀ x₁ x₂ c₁ c₂ U Q : ℝ, ¬ CredibleFullNeologism x₁ x₂ c₁ c₂ U Q)) ∧
-    (∀ ε : ℝ, 0 < ε →
-      ∃ q : ℝ, 0 < partialMass 0 (137 / 200) 11 q ∧
-        -ε < partialNumerator 0 (137 / 200) 11 q / partialMass 0 (137 / 200) 11 q - q ∧
-        partialNumerator 0 (137 / 200) 11 q / partialMass 0 (137 / 200) 11 q - q < 0) := by
-  refine ⟨⟨Core.T4.p_equation, Core.T4.first_bayes⟩, ?_, ?_⟩
-  · intro a w hc
-    have hpar := Core.T4.carbon_parameters a w hc
-    have hsec := Core.T4.second_coordinate a w hc
-    refine ⟨hpar.2.2.2.2.1, ?_, hsec.2.1, hpar.2.2.2.2.2.1, hpar.2.2.2.2.2.2, ?_, ?_, ?_, ?_⟩
-    · rw [lowCost_eq_core]
-      exact hsec.1
-    · intro Q ⟨hm, hge⟩
-      rw [silenceMass_eq_core] at hm hge
-      rw [silenceNumerator_eq_core] at hge
-      have hlt := (div_lt_iff₀ hm).mpr (Core.T4.silence_safe a w Q hc hm)
-      linarith
-    · intro x₁ q ⟨hx, hm, hge⟩
-      rw [partialMass_eq_core] at hm hge
-      rw [partialNumerator_eq_core] at hge
-      have hlt := (div_lt_iff₀ hm).mpr (Core.T4.partial_one_safe a w x₁ q hc hx hm)
-      linarith
-    · intro x₂ c₂ price₂ q ⟨hr, hm, hge⟩
-      rw [massM_eq_core] at hm hge
-      rw [numN_eq_core] at hge
-      have hlt := (div_lt_iff₀ hm).mpr (Core.T4.partial_two_safe q _ hr hm)
-      linarith
-    · intro x₁ x₂ c₁ c₂ U Q ⟨hopt, hent, hge⟩
-      have hlt := Core.T4.full_safe x₁ x₂ c₁ c₂ U Q hopt hent
-      linarith
-  · intro ε hε
-    obtain ⟨q, hm, h1, h2⟩ := Core.T4.no_uniform_gap ε hε
-    rw [← partialMass_eq_core] at hm h1 h2
-    rw [← partialNumerator_eq_core] at h1 h2
-    exact ⟨q, hm, h1, h2⟩
-
-/-! ### Theorem 4: Bayesian Menu-Neologism Stability & Constructive `2^[2]` Carbon Resolution -/
-
-theorem bayesian_menu_neologism_stability_and_carbon_resolution :
-    (∀ {Θ S : Type} [Fintype Θ]
-      (weight val : Θ → ℝ) (A B : S → ℝ) (C : Θ → S → ℝ) (a b : Θ → S),
-      (∀ s, A s ≤ B s) →
-      (∀ t, Optimal A (C t) (a t)) →
-      IsBayesianMenuEquilibrium weight val C B b →
-      (∀ t, NoBoundaryTie A B (C t) (b t)) →
-      ∀ s : S, Improves A B s → (Pool b s).Nonempty →
-        (StrictPool A B C a b s).Nonempty ∧
-        StrictPool A B C a b s = Pool b s ∧
-        bayesPoolMean weight val (StrictPool A B C a b s) = B s) ∧
-    (∀ a w : ℝ, Carbon a w →
-      (∀ t : CarbonType, 0 < carbonWeight a w t) ∧
-      (∀ s : Fin 2, Improves carbonBaseMenu carbonPoolMenu s) ∧
-      (∀ t : CarbonType, Optimal carbonBaseMenu (carbonMenuCost t) (carbonMenuChoice t)) ∧
-      IsBayesianMenuEquilibrium (carbonWeight a w) (carbonVal a)
-        carbonMenuCost carbonPoolMenu carbonMenuChoice ∧
-      (∀ t : CarbonType, NoBoundaryTie carbonBaseMenu carbonPoolMenu
-        (carbonMenuCost t) (carbonMenuChoice t)) ∧
-      (∀ s : Fin 2,
-        (StrictPool carbonBaseMenu carbonPoolMenu carbonMenuCost
-          carbonMenuChoice carbonMenuChoice s).Nonempty ∧
-        bayesPoolMean (carbonWeight a w) (carbonVal a)
-          (StrictPool carbonBaseMenu carbonPoolMenu carbonMenuCost
-            carbonMenuChoice carbonMenuChoice s) = carbonPoolMenu s)) ∧
-    ((∀ s : Fin 3, tieA s ≤ tieB s) ∧
-      Optimal tieA (fun _ => 0) 2 ∧
-      Optimal tieB (fun _ => 0) 1 ∧
-      Improves tieA tieB 1 ∧
-      StrictPool tieA tieB (fun (_ : PUnit) (_ : Fin 3) => 0)
+    (1 - w) * a + w * 10 = priorTarget ∧
+    (NoProfitableRevealY a w c₂ ↔ 63 / 20 ≤ c₂) ∧
+    (c₂ < 63 / 20 → ¬ NoProfitableRevealY a w c₂ ∧ 0 < deviationGain a w c₂ 10) ∧
+    (∀ Q, ¬ CredibleSilenceNeologism a w Q) ∧
+    (∀ x q, ¬ CredibleCoord1Neologism a w x q) ∧
+    (∀ r q, 0 ≤ r → ¬ CredibleCoord2Neologism r q) ∧
+    (∀ x y c d U Q, ¬ CredibleFullNeologism x y c d U Q) ∧ MenuStability ∧
+    (∀ t, 0 < carbonWeight a w t) ∧ (∀ s, Improves carbonBaseMenu carbonPoolMenu s) ∧
+    (∀ t, Optimal carbonBaseMenu (carbonMenuCost t) (carbonMenuChoice t)) ∧
+    IsBayesianMenuEquilibrium (carbonWeight a w) (carbonVal a)
+      carbonMenuCost carbonPoolMenu carbonMenuChoice ∧
+    (∀ t, NoBoundaryTie carbonBaseMenu carbonPoolMenu (carbonMenuCost t) (carbonMenuChoice t)) ∧
+    (∀ s, (StrictPool carbonBaseMenu carbonPoolMenu carbonMenuCost carbonMenuChoice carbonMenuChoice s).Nonempty ∧
+      bayesPoolMean (carbonWeight a w) (carbonVal a)
+        (StrictPool carbonBaseMenu carbonPoolMenu carbonMenuCost carbonMenuChoice carbonMenuChoice s) = carbonPoolMenu s) ∧
+    ((∀ s, tieA s ≤ tieB s) ∧ Optimal tieA (fun _ => 0) 2 ∧ Optimal tieB (fun _ => 0) 1 ∧
+      Improves tieA tieB 1 ∧ StrictPool tieA tieB (fun (_ : PUnit) (_ : Fin 3) => 0)
         (fun _ => 2) (fun _ => 1) 1 ≠ Pool (fun (_ : PUnit) => (1 : Fin 3)) 1) := by
-  have hgen :
-      ∀ {Θ S : Type} [Fintype Θ]
-        (weight val : Θ → ℝ) (A B : S → ℝ) (C : Θ → S → ℝ) (a b : Θ → S),
-        (∀ s, A s ≤ B s) →
-        (∀ t, Optimal A (C t) (a t)) →
-        IsBayesianMenuEquilibrium weight val C B b →
-        (∀ t, NoBoundaryTie A B (C t) (b t)) →
-        ∀ s : S, Improves A B s → (Pool b s).Nonempty →
-          (StrictPool A B C a b s).Nonempty ∧
-          StrictPool A B C a b s = Pool b s ∧
-          bayesPoolMean weight val (StrictPool A B C a b s) = B s := by
-    intro Θ S _ weight val A B C a b hdom ha hbEq hnt s hs hne
-    have heq : StrictPool A B C a b s = Pool b s :=
-      Core.T5.pool_equality A B C a b hdom ha hbEq.1 hnt s hs
-    refine ⟨by rwa [heq], heq, ?_⟩
-    rw [heq]
-    exact hbEq.2 s hne
-  refine ⟨hgen, ?_, ?_⟩
-  · intro a w hc
-    obtain ⟨hp_lo, hp_hi⟩ := Core.T4.p_bounds
-    have hpar := Core.T4.carbon_parameters a w hc
-    have hw_pos : 0 < w := hpar.2.2.1
-    have hw_lt : w < 1 := hpar.2.2.2.1
-    have hmean_x2 : (1 - w) * a + w * 10 = priorTarget := hpar.2.2.2.2.1
-    have hbt : cutoffB < priorTarget := hpar.2.2.2.2.2.2
-    have hm_pos : ∀ r : Fin 3, 0 < carbonRegionMass r := by
-      intro r
-      fin_cases r <;> dsimp [carbonRegionMass, cutoffP] <;>
-        unfold Core.T4.p at hp_lo hp_hi <;> linarith
-    have hwt_pos : ∀ t : CarbonType, 0 < carbonWeight a w t := by
-      rintro ⟨r, hi⟩
-      dsimp [carbonWeight]
-      cases hi
-      · dsimp
-        exact mul_pos (hm_pos r) (by linarith)
-      · dsimp
-        exact mul_pos (hm_pos r) hw_pos
-    have himp : ∀ s : Fin 2, Improves carbonBaseMenu carbonPoolMenu s := by
-      intro s
-      fin_cases s <;> unfold Improves carbonBaseMenu carbonPoolMenu <;> linarith
-    have hdom : ∀ s : Fin 2, carbonBaseMenu s ≤ carbonPoolMenu s :=
-      fun s => (himp s).le
-    have hopt_base : ∀ t : CarbonType,
-        Optimal carbonBaseMenu (carbonMenuCost t) (carbonMenuChoice t) := by
-      rintro ⟨r, hi⟩ s
-      fin_cases r <;> fin_cases s <;>
-        dsimp [carbonMenuChoice, carbonBaseMenu, carbonMenuCost, cutoffP] <;>
-        unfold Core.T4.p at hp_lo hp_hi <;> linarith
-    have hopt_pool : ∀ t : CarbonType,
-        Optimal carbonPoolMenu (carbonMenuCost t) (carbonMenuChoice t) := by
-      rintro ⟨r, hi⟩ s
-      fin_cases r <;> fin_cases s <;>
-        dsimp [carbonMenuChoice, carbonPoolMenu, carbonMenuCost, cutoffP] <;>
-        unfold Core.T4.p at hp_lo hp_hi <;> linarith
-    have huniq_pool : ∀ t : CarbonType, ∀ s : Fin 2,
-        carbonPoolMenu s - carbonMenuCost t s =
-          carbonPoolMenu (carbonMenuChoice t) - carbonMenuCost t (carbonMenuChoice t) →
-          s = carbonMenuChoice t := by
-      rintro ⟨r, hi⟩ s heq
-      fin_cases r <;> fin_cases s <;>
-        dsimp [carbonMenuChoice, carbonPoolMenu, carbonMenuCost, cutoffP] at heq ⊢ <;>
-        unfold Core.T4.p at hp_lo hp_hi <;>
-        first | rfl | linarith
-    have hnt : ∀ t : CarbonType,
-        NoBoundaryTie carbonBaseMenu carbonPoolMenu (carbonMenuCost t) (carbonMenuChoice t) :=
-      fun t => Core.T5.unique_implies_no_boundary
-        carbonBaseMenu carbonPoolMenu (carbonMenuCost t) (carbonMenuChoice t) (huniq_pool t)
-    have hbayes_pool : ∀ s : Fin 2, (Pool carbonMenuChoice s).Nonempty →
-        bayesPoolMean (carbonWeight a w) (carbonVal a) (Pool carbonMenuChoice s) =
-          carbonPoolMenu s := by
-      intro s _
-      unfold bayesPoolMean
-      rw [Fintype.sum_prod_type, Fintype.sum_prod_type]
+  rcases G with ⟨a,w,c,hp⟩
+  dsimp only
+  obtain ⟨e,f,l,u⟩ := cutFacts
+  have pr : (1-w)*a+w*10 = priorTarget := by
+    rcases hp with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> norm_num [priorTarget]
+  have ic : NoProfitableRevealY a w c ↔ 63 / 20 ≤ c := by
+    have ha : a ≤ 10 := by rcases hp with ⟨rfl,_⟩ | ⟨rfl,_⟩ <;> norm_num
+    simp only [NoProfitableRevealY, deviationGain, pr, priorTarget]
+    constructor
+    · intro h; linarith [h 10 (Or.inr rfl)]
+    · rintro hc y (rfl | rfl) <;> linarith
+  have imp : ∀ s, Improves carbonBaseMenu carbonPoolMenu s := by
+    intro s; unfold Improves carbonBaseMenu carbonPoolMenu menu cutoffB priorTarget; linarith
+  have opt : ∀ k t, Optimal (menu k) (carbonMenuCost t) (carbonMenuChoice t) := by
+    rintro k ⟨i,b⟩ s
+    fin_cases i <;> fin_cases s <;> norm_num [menu, carbonMenuCost, carbonMenuChoice] <;> linarith
+  have eqm : IsBayesianMenuEquilibrium (carbonWeight a w) (carbonVal a)
+      carbonMenuCost carbonPoolMenu carbonMenuChoice := ⟨opt _, fun s _ => means a w hp s⟩
+  have nt : ∀ t, NoBoundaryTie carbonBaseMenu carbonPoolMenu (carbonMenuCost t) (carbonMenuChoice t) :=
+    fun _ s _ _ => imp s
+  refine ⟨⟨e,f⟩, pr, ic, ?_, silence a w hp, coordOne a w hp, ?_, ?_, stable,
+    ?_, imp, opt _, eqm, nt, ?_, ?_⟩
+  · intro h
+    refine ⟨fun k => (not_le.mpr h) (ic.mp k), ?_⟩
+    rw [deviationGain, pr, priorTarget]; linarith
+  · rintro r q hr ⟨_,hm,h⟩
+    have j := (le_div_iff₀ hm).mp h
+    nlinarith only [j, moment _ hm, mul_nonneg hr hm.le]
+  · rintro x y d k U Q ⟨h₁,h₂,h₃⟩; linarith
+  · rintro ⟨i,b⟩
+    unfold carbonWeight
+    apply mul_pos
+    · fin_cases i <;> norm_num [carbonRegionMass] <;> linarith
+    · cases b <;> rcases hp with ⟨rfl,rfl⟩ | ⟨rfl,rfl⟩ <;> norm_num
+  · intro s
+    have hn : (Pool carbonMenuChoice s).Nonempty := by
       fin_cases s
-      · change ((∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 0 then
-                carbonWeight a w (r, hi) * carbonVal a (r, hi) else 0) /
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 0 then carbonWeight a w (r, hi) else 0)) =
-          carbonPoolMenu 0
-        have hden :
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 0 then carbonWeight a w (r, hi) else 0) =
-            7 + (cutoffP - 19 / 5) := by
-          rw [Fin.sum_univ_three]
-          simp only [Fintype.sum_bool, Pool, Set.mem_ofPred_eq, carbonMenuChoice, carbonWeight,
-            carbonRegionMass]
-          norm_num
-          ring
-        have hnum :
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 0 then
-                carbonWeight a w (r, hi) * carbonVal a (r, hi) else 0) =
-            (cutoffP + priorTarget) * (7 + (cutoffP - 19 / 5)) := by
-          rw [Fin.sum_univ_three]
-          simp only [Fintype.sum_bool, Pool, Set.mem_ofPred_eq, carbonMenuChoice, carbonWeight,
-            carbonRegionMass, carbonVal, carbonRegionX1]
-          norm_num
-          have hfb : 63 + 11 * (cutoffP - 19 / 5) = cutoffP * (7 + (cutoffP - 19 / 5)) :=
-            Core.T4.first_bayes
-          linear_combination hfb + (7 + (cutoffP - 19 / 5)) * hmean_x2
-        have hden_pos : 0 < 7 + (cutoffP - 19 / 5) := by
-          dsimp [cutoffP]
-          unfold Core.T4.p at hp_lo
-          linarith
-        rw [hnum, hden]
-        dsimp [carbonPoolMenu]
-        exact mul_div_cancel_right₀ (cutoffP + priorTarget) hden_pos.ne'
-      · change ((∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 1 then
-                carbonWeight a w (r, hi) * carbonVal a (r, hi) else 0) /
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 1 then carbonWeight a w (r, hi) else 0)) =
-          carbonPoolMenu 1
-        have hden :
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 1 then carbonWeight a w (r, hi) else 0) =
-            54 / 5 - cutoffP := by
-          rw [Fin.sum_univ_three]
-          simp only [Fintype.sum_bool, Pool, Set.mem_ofPred_eq, carbonMenuChoice, carbonWeight,
-            carbonRegionMass]
-          norm_num
-          ring
-        have hnum :
-            (∑ r : Fin 3, ∑ hi : Bool,
-              if (r, hi) ∈ Pool carbonMenuChoice 1 then
-                carbonWeight a w (r, hi) * carbonVal a (r, hi) else 0) =
-            (11 + priorTarget) * (54 / 5 - cutoffP) := by
-          rw [Fin.sum_univ_three]
-          simp only [Fintype.sum_bool, Pool, Set.mem_ofPred_eq, carbonMenuChoice, carbonWeight,
-            carbonRegionMass, carbonVal, carbonRegionX1]
-          norm_num
-          linear_combination (54 / 5 - cutoffP) * hmean_x2
-        have hden_pos : 0 < 54 / 5 - cutoffP := by
-          dsimp [cutoffP]
-          unfold Core.T4.p at hp_hi
-          linarith
-        rw [hnum, hden]
-        dsimp [carbonPoolMenu]
-        exact mul_div_cancel_right₀ (11 + priorTarget) hden_pos.ne'
-    have hbEq : IsBayesianMenuEquilibrium (carbonWeight a w) (carbonVal a)
-        carbonMenuCost carbonPoolMenu carbonMenuChoice := ⟨hopt_pool, hbayes_pool⟩
-    refine ⟨hwt_pos, himp, hopt_base, hbEq, hnt, ?_⟩
-    intro s
-    have hpool_ne : (Pool carbonMenuChoice s).Nonempty := by
-      fin_cases s
-      · exact ⟨(0, false), rfl⟩
-      · exact ⟨(2, false), rfl⟩
-    have hres := hgen (carbonWeight a w) (carbonVal a)
-      carbonBaseMenu carbonPoolMenu carbonMenuCost carbonMenuChoice carbonMenuChoice
-      hdom hopt_base hbEq hnt s (himp s) hpool_ne
-    exact ⟨hres.1, hres.2.2⟩
-  · have htc := Core.T5.tie_counterexample
-    have hA : tieA = Core.T5.tieA := by
-      funext s; unfold tieA Core.T5.tieA; rfl
-    have hB : tieB = Core.T5.tieB := by
-      funext s; unfold tieB Core.T5.tieB; rfl
-    refine ⟨?_, ?_, ?_, ?_, ?_⟩
-    · rw [hA, hB]; exact htc.1
-    · rw [hA]; exact htc.2.1
-    · rw [hB]; exact htc.2.2.1
-    · rw [hA, hB]; exact htc.2.2.2.1
-    · intro heq
-      have hmemP : PUnit.unit ∈ Pool (fun (_ : PUnit) => (1 : Fin 3)) 1 := rfl
-      rw [← heq] at hmemP
-      have hlt : tieA 2 - 0 < tieB 1 - 0 := hmemP.2
-      rw [hA, hB] at hlt
-      exact htc.2.2.2.2 (by linarith)
+      · exact ⟨(0,false), by simp [Pool, carbonMenuChoice]⟩
+      · exact ⟨(2,false), by simp [Pool, carbonMenuChoice]⟩
+    have h := stable (carbonWeight a w) (carbonVal a) carbonBaseMenu carbonPoolMenu
+      carbonMenuCost carbonMenuChoice carbonMenuChoice (fun r => (imp r).le) (opt _) eqm nt s (imp s) hn
+    exact ⟨h.1,h.2.2⟩
+  · refine ⟨?_, ?_, ?_, ?_, ?_⟩
+    · intro s; fin_cases s <;> norm_num [tieA,tieB]
+    · intro s; fin_cases s <;> norm_num [tieA]
+    · intro s; fin_cases s <;> norm_num [tieB]
+    · norm_num [Improves,tieA,tieB]
+    · intro h
+      have p : PUnit.unit ∈ Pool (fun (_ : PUnit) => (1 : Fin 3)) 1 := rfl
+      rw [← h] at p
+      norm_num [StrictPool,tieA,tieB] at p
+
+
+
+end CarbonUnified
+
+theorem unified_carbon_game_farrell_failure_and_menu_equilibrium
+    (G : CarbonUnified.CarbonInstance) :
+    let a := G.a; let w := G.w; let c₂ := G.c₂
+    (5 * CarbonUnified.cutoffP ^ 2 - 39 * CarbonUnified.cutoffP - 106 = 0 ∧
+      63 + 11 * (CarbonUnified.cutoffP - 19 / 5) =
+        CarbonUnified.cutoffP * (7 + (CarbonUnified.cutoffP - 19 / 5))) ∧
+    (1 - w) * a + w * 10 = CarbonUnified.priorTarget ∧
+    (CarbonUnified.NoProfitableRevealY a w c₂ ↔ 63 / 20 ≤ c₂) ∧
+    (c₂ < 63 / 20 →
+      ¬ CarbonUnified.NoProfitableRevealY a w c₂ ∧
+      0 < CarbonUnified.deviationGain a w c₂ 10) ∧
+    (∀ Q, ¬ CarbonUnified.CredibleSilenceNeologism a w Q) ∧
+    (∀ x q, ¬ CarbonUnified.CredibleCoord1Neologism a w x q) ∧
+    (∀ r q, 0 ≤ r → ¬ CarbonUnified.CredibleCoord2Neologism r q) ∧
+    (∀ x y c d U Q, ¬ CarbonUnified.CredibleFullNeologism x y c d U Q) ∧
+    CarbonUnified.MenuStability ∧
+    (∀ t, 0 < CarbonUnified.carbonWeight a w t) ∧
+    (∀ s, CarbonUnified.Improves CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu s) ∧
+    (∀ t, CarbonUnified.Optimal CarbonUnified.carbonBaseMenu (CarbonUnified.carbonMenuCost t)
+      (CarbonUnified.carbonMenuChoice t)) ∧
+    CarbonUnified.IsBayesianMenuEquilibrium (CarbonUnified.carbonWeight a w)
+      (CarbonUnified.carbonVal a) CarbonUnified.carbonMenuCost
+      CarbonUnified.carbonPoolMenu CarbonUnified.carbonMenuChoice ∧
+    (∀ t, CarbonUnified.NoBoundaryTie CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
+      (CarbonUnified.carbonMenuCost t) (CarbonUnified.carbonMenuChoice t)) ∧
+    (∀ s,
+      (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
+        CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
+        CarbonUnified.carbonMenuChoice s).Nonempty ∧
+      CarbonUnified.bayesPoolMean (CarbonUnified.carbonWeight a w) (CarbonUnified.carbonVal a)
+        (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
+          CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
+          CarbonUnified.carbonMenuChoice s) = CarbonUnified.carbonPoolMenu s) ∧
+    ((∀ s, CarbonUnified.tieA s ≤ CarbonUnified.tieB s) ∧
+      CarbonUnified.Optimal CarbonUnified.tieA (fun _ => 0) 2 ∧
+      CarbonUnified.Optimal CarbonUnified.tieB (fun _ => 0) 1 ∧
+      CarbonUnified.Improves CarbonUnified.tieA CarbonUnified.tieB 1 ∧
+      CarbonUnified.StrictPool CarbonUnified.tieA CarbonUnified.tieB
+        (fun (_ : PUnit) (_ : Fin 3) => 0) (fun _ => 2) (fun _ => 1) 1 ≠
+        CarbonUnified.Pool (fun (_ : PUnit) => (1 : Fin 3)) 1) :=
+  CarbonUnified.unified_carbon_game_farrell_failure_and_menu_equilibrium G
+
+end
 
 end MultiattrDisclosure
