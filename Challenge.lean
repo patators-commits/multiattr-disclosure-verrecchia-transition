@@ -1,6 +1,7 @@
 module
 
 public import Mathlib.Algebra.BigOperators.Fin
+public import Mathlib.Analysis.Normed.Module.Basic
 public import Mathlib.Data.Fintype.Prod
 public import Mathlib.Data.Fintype.BigOperators
 public import Mathlib.Analysis.Calculus.Deriv.Add
@@ -11,33 +12,6 @@ public import Mathlib.MeasureTheory.Integral.IntervalIntegral.FundThmCalculus
 public import Mathlib.Topology.Order.IntermediateValue
 
 @[expose] public section
-
-/-!
-# Multi-Attribute Verifiable Disclosure on `2^[K]`: Costly Mask-Game Obstructions, Fundamental-Theorem-of-Calculus Verrecchia Phase Transitions, and Unified `2^[2]` Menu-Neologism Resolution
-
-Standalone statement surface formalizing multi-attribute verifiable disclosure (`doi:10.5281/zenodo.25430045`,
-Chapter 4 of `doi:10.5281/zenodo.25601139`):
-1. **Costly Multi-Attribute PBE Unraveling, Strict Subadditive Mask-Cost Game Failure & 3-Atom Mixed-PBE Dichotomy**:
-   skeptical-floor full-unraveling equivalence `PBE G p (fun _ => univ) ↔ Marginal G p`, explicit
-   subadditive `2^[2]` mask cost `maskCost` (`maskCost (s ∪ t) ≤ maskCost s + maskCost t`,
-   `maskCost univ < maskCost {0} + maskCost {1}`) on `subadditiveBundleGame` where full unraveling
-   fails (`¬ ∃ P, PBE subadditiveBundleGame P (fun _ => univ)`), and exact mixed-equilibrium
-   characterization `ThreeAtom.MixedPBE π ↔ 2 π₀ < π₁ ∨ 5 π₀ + 2 π₁ < π₂` (excluding mixed PBE on
-   the uniform 3-atom game);
-2. **Derived Fundamental-Theorem-of-Calculus Verrecchia Phase Transition & Concrete `[0, 10]^K` Laws**:
-   iterated silence-simplex integrals `silenceIntegral` over differentiable i.i.d. laws `IsValidIID L`,
-   supercritical interior fixed-point existence `1 < gamma L n ∧ phi L n (B - τ) < B - τ ⇒ ∃ δ ∈ (0, B - τ), phi L n δ = δ`
-   (paired with an explicit uniform-law weak-endpoint counterexample `phi L 3 (B - τ) = B - τ` having
-   no open-interior fixed point), and direct FTC evaluations on `U` (`K = 2` uniform `γ = 1`, complete
-   unraveling; `K = 3` uniform `γ = 3/2`, unique interior fixed point `PU3 r = 0`) and `linearLaw`
-   (`K = 2` linear density `f(x) = x/50`, `γ = 4/3`, unique interior fixed point `PL2 r = 0`); and
-3. **Unified `2^[2]` Carbon Disclosure Model (`CarbonUnified.CarbonInstance`)**:
-   proves on ONE unified `2^[2]` Carbon instance the baseline Bayes cutoff `cutoffP = (39 + √3641)/10`
-   and exact second-attribute incentive threshold `NoProfitableRevealY a w c₂ ↔ 63/20 ≤ c₂`, complete
-   4-channel failure of single-message Farrell neologisms (`∅, {0}, {1}, {0,1}`), general Bayesian
-   menu-neologism stability (`NoBoundaryTie → StrictPool = Pool`), and the verified 2-item
-   `IsBayesianMenuEquilibrium` resolving the baseline inefficiency.
--/
 
 namespace MultiattrDisclosure
 
@@ -133,7 +107,7 @@ def MixedPBE (π : Fin 3 → ℚ) : Prop :=
 
 end ThreeAtom
 
-/-! ### II. Differentiable I.I.D. Attribute Laws, Oriented Silence Integrals & Concrete Models -/
+/-! ### II. Differentiable I.I.D. Attribute Laws, Silence-Pool Equilibrium & Origin-Slope Operators -/
 
 structure IIDData where
   B : ℝ
@@ -195,6 +169,35 @@ def numerator (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
 def phi (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
   numerator L n δ / mass L n δ
 
+def maskPayoff (L : IIDData) (n : ℕ) (x : Fin n → ℝ) (P_sil : ℝ)
+    (S : Finset (Fin n)) : ℝ :=
+  if S = ∅ then P_sil else ∑ i ∈ S, (x i - L.c) + ∑ _i ∈ Sᶜ, L.p
+
+def excessSum (L : IIDData) (n : ℕ) (x : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, max 0 (x i - τ L)
+
+def SilencePrefers (L : IIDData) (n : ℕ) (x : Fin n → ℝ) (P_sil : ℝ) : Prop :=
+  ∀ S : Finset (Fin n), maskPayoff L n x P_sil S ≤ maskPayoff L n x P_sil ∅
+
+def physMass (L : IIDData) : ℕ → ℝ → ℝ
+  | 0, _ => 1
+  | n + 1, δ =>
+      L.F (τ L) * physMass L n δ +
+        ∫ v in (0 : ℝ)..min δ (L.B - τ L), physMass L n (δ - v) * L.f (τ L + v)
+
+def physExcess (L : IIDData) : ℕ → ℝ → ℝ
+  | 0, _ => 0
+  | n + 1, δ =>
+      L.F (τ L) * physExcess L n δ +
+        ∫ v in (0 : ℝ)..min δ (L.B - τ L),
+          (physExcess L n (δ - v) + (L.c + v) * physMass L n (δ - v)) * L.f (τ L + v)
+
+def physPhi (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
+  physExcess L n δ / physMass L n δ
+
+def IsSilenceEquilibrium (L : IIDData) (n : ℕ) (P_sil : ℝ) : Prop :=
+  (n : ℝ) * L.p ≤ P_sil ∧ P_sil = (n : ℝ) * L.p + physPhi L n (P_sil - (n : ℝ) * L.p)
+
 def Flat (L : IIDData) : Prop :=
   L.p / τ L = 1 / 2 ∧ L.c / τ L = 1 / 2 ∧ ∀ z, rho L z = 1
 
@@ -207,7 +210,7 @@ def PositiveFixedPoint (L : IIDData) (n : ℕ) (δ : ℝ) : Prop :=
 def PU3 (t : ℝ) : ℝ := t ^ 3 + 6 * t ^ 2 - 12
 def PL2 (t : ℝ) : ℝ := 3 * t ^ 4 + 20 * t ^ 3 + 40 * t ^ 2 - 30
 
-/-! ### III. Unified `2^[2]` Carbon Disclosure Model (`CarbonUnified`) -/
+/-! ### III. Unified Single-Game `2^[2]` Verifiable Disclosure & Bayesian Menu Stability -/
 
 namespace CarbonUnified
 
@@ -292,6 +295,96 @@ def carbonMenuChoice (t : CarbonType) : Fin 2 := if t.1 = 2 then 1 else 0
 def tieA (s : Fin 3) : ℝ := if s = 2 then -1 else -2
 def tieB (s : Fin 3) : ℝ := if s = 0 then -2 else -1
 
+/-! #### Unified 4-Mask Verifiable Disclosure Game (`TwoAttrGameData` on `FourMask = Bool × Bool`) -/
+
+abbrev FourMask : Type := Bool × Bool
+def maskEmpty : FourMask := (false, false)
+def maskAttr1 : FourMask := (true, false)
+def maskAttr2 : FourMask := (false, true)
+def maskBoth : FourMask := (true, true)
+
+structure TwoAttrGameData (Θ : Type*) where
+  weight : Θ → ℝ
+  val1 : Θ → ℝ
+  val2 : Θ → ℝ
+  cost1 : Θ → ℝ
+  cost2 : Θ → ℝ
+
+def TwoAttrGameData.totalVal {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ) : ℝ :=
+  G.val1 t + G.val2 t
+
+def TwoAttrGameData.cost {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ) (m : FourMask) : ℝ :=
+  (if m.1 then G.cost1 t else 0) + (if m.2 then G.cost2 t else 0)
+
+def TwoAttrGameData.cert {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ)
+    (m : FourMask) : Option ℝ × Option ℝ :=
+  (if m.1 then some (G.val1 t) else none, if m.2 then some (G.val2 t) else none)
+
+def TwoAttrGameData.payoff {Θ : Type*} (G : TwoAttrGameData Θ)
+    (P : FourMask → Option ℝ × Option ℝ → ℝ) (t : Θ) (m : FourMask) : ℝ :=
+  P m (G.cert t m) - G.cost t m
+
+structure IsStrictPBE4 {Θ : Type*} [Fintype Θ] [DecidableEq Θ]
+    (G : TwoAttrGameData Θ) (σ : Θ → FourMask)
+    (P : FourMask → Option ℝ × Option ℝ → ℝ) : Prop where
+  weight_pos : ∀ t, 0 < G.weight t
+  sender_opt : ∀ t m, m ≠ σ t → G.payoff P t m < G.payoff P t (σ t)
+  on_path_bayes : ∀ (m : FourMask) (c : Option ℝ × Option ℝ),
+    let pool := Finset.univ.filter (fun t => σ t = m ∧ G.cert t m = c)
+    pool.Nonempty → ∑ t ∈ pool, G.weight t * (P m c - G.totalVal t) = 0
+  supported_beliefs : ∀ (m : FourMask) (c : Option ℝ × Option ℝ),
+    (∃ t, G.cert t m = c) →
+    ∃ I : Finset Θ, I.Nonempty ∧ (∀ t ∈ I, G.cert t m = c) ∧
+      ∑ t ∈ I, G.weight t * (P m c - G.totalVal t) = 0
+
+def IsCredibleNeologism4 {Θ : Type*} [Fintype Θ] [DecidableEq Θ]
+    (G : TwoAttrGameData Θ) (U_base : Θ → ℝ)
+    (m : FourMask) (c : Option ℝ × Option ℝ) (p : ℝ) (I : Finset Θ) : Prop :=
+  I.Nonempty ∧
+  (∀ t ∈ I, G.cert t m = c) ∧
+  (∀ t ∈ I, U_base t ≤ p - G.cost t m) ∧
+  (∀ t : Θ, G.cert t m = c → U_base t < p - G.cost t m → t ∈ I) ∧
+  (∃ t ∈ I, U_base t < p - G.cost t m) ∧
+  0 ≤ ∑ t ∈ I, G.weight t * (G.totalVal t - p)
+
+abbrev CarbonBox : Type := Fin 3 × Fin 2
+
+def carbonGame4 (a c₂ : ℝ) : TwoAttrGameData CarbonBox where
+  weight t := if t.2.val = 0 then (63 : ℝ) / 20 else (137 : ℝ) / 20 - a
+  val1 t := if t.1.val = 0 then 9 else 11
+  val2 t := if t.2.val = 0 then a else 10
+  cost1 t := if t.1.val = 0 then 100 else if t.1.val = 1 then 4 else (1 : ℝ) / 2
+  cost2 _ := c₂
+
+def carbonBaseStrat4 (t : CarbonBox) : FourMask :=
+  if t.1.val = 2 then
+    if t.2.val = 0 then maskAttr1 else maskBoth
+  else
+    if t.2.val = 0 then maskEmpty else maskAttr2
+
+def carbonMenuStrat4 (t : CarbonBox) : FourMask :=
+  if t.1.val = 2 then maskAttr1 else maskEmpty
+
+def carbonBasePrice4 (a : ℝ) (m : FourMask) (c : Option ℝ × Option ℝ) : ℝ :=
+  match m, c with
+  | (false, false), _ => 10 + a
+  | (true, false), (some v1, _) => v1 + a
+  | (true, false), (none, _) => 10 + a
+  | (false, true), (_, some v2) => 10 + v2
+  | (false, true), (_, none) => 10 + a
+  | (true, true), (some v1, some v2) => v1 + v2
+  | (true, true), _ => 10 + a
+
+def carbonMenuPrice4 (m : FourMask) (c : Option ℝ × Option ℝ) : ℝ :=
+  match m, c with
+  | (false, false), _ => 10 + (137 : ℝ) / 20
+  | (true, false), (some v1, _) => v1 + (137 : ℝ) / 20
+  | (true, false), (none, _) => 10 + (137 : ℝ) / 20
+  | (false, true), (_, some v2) => 10 + v2
+  | (false, true), (_, none) => 10 + (137 : ℝ) / 20
+  | (true, true), (some v1, some v2) => v1 + v2
+  | (true, true), _ => 10 + (137 : ℝ) / 20
+
 end CarbonUnified
 
 end
@@ -319,26 +412,30 @@ theorem costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games
     ¬ ThreeAtom.MixedPBE (fun _ => 1 / 3) := by
   sorry
 
-/-- **Fundamental-Theorem-of-Calculus Verrecchia Phase Transition, Weak-Endpoint Sharpness & Three Concrete `[0, 10]^K` Laws**:
-(1) for every valid i.i.d. law `IsValidIID L`, supercritical origin slope `1 < gamma L n` with strict
-upper-boundary contraction `phi L n (L.B - τ L) < L.B - τ L` guarantees an interior silence fixed point
-`PositiveFixedPoint L n δ` (`δ ∈ (0, L.B - τ L)`), whereas weak terminal `phi L 3 (L.B - τ L) ≤ L.B - τ L`
-admits an explicit valid uniform law `IsValidIID L` (`Flat L`, `1 < gamma L 3`) with `phi L 3 (L.B - τ L) = L.B - τ L`
-and **no** open-interior fixed point; and
-(2) both concrete `[0, 10]` laws `U` (uniform, `p = c = 2`) and `linearLaw` (`f(x) = x / 50`, `p = 8/3, c = 4/3`)
-satisfy `IsValidIID`, with `silenceIntegral` evaluated directly via the Fundamental Theorem of Calculus to yield:
-- `U` at `K = 2`: `gamma U 2 = 1`, `HasDerivAt (phi U 2) 1 0`, complete silence unraveling `Unravels U 2`, and zero positive fixed points;
-- `U` at `K = 3`: `gamma U 3 = 3/2`, `HasDerivAt (phi U 3) (3/2) 0`, and a **unique** interior fixed point `δ* = τ U * r` (`r ∈ (1.283, 1.284)`, `PU3 r = 0`);
-- `linearLaw` at `K = 2`: `gamma linearLaw 2 = 4/3`, `HasDerivAt (phi linearLaw 2) (4/3) 0`, and a **unique** interior fixed point `δ* = τ linearLaw * r` (`r ∈ (0.730, 0.731)`, `PL2 r = 0`). -/
+/-- **Unconditional `n`-Attribute Verrecchia Origin-Slope Identity `φ'(0) = γ_n`, Silence-Equilibrium Characterization & Concrete `[0, 10]^K` Laws**:
+(1) **Unconditional General Slope & Silence-Equilibrium Theorem**: for **every** valid differentiable i.i.d. law
+`IsValidIID L` and **every** `n : ℕ` (without assuming continuity, `φ(0) = 0`, derivative formulas, or endpoint bounds):
+- sender silence preference across all `2^n` subset masks is characterized by `SilencePrefers L n x (n * L.p + δ) ↔ excessSum L n x ≤ δ` (`δ ≥ 0`),
+- the normalized `silenceIntegral` operator `phi L n` agrees with the clamped physical silence operator `physPhi L n` on `δ ≤ L.B - τ L`,
+- `phi L n 0 = 0`, `physPhi L n 0 = 0`, **`HasDerivAt (phi L n) (gamma L n) 0`**, and **`HasDerivAt (physPhi L n) (gamma L n) 0`** hold unconditionally,
+- for `1 ≤ n`, terminal contraction `physPhi L n (n * (L.B - L.p)) < n * (L.B - L.p)` holds automatically, and **`1 < gamma L n` unconditionally implies an interior Bayesian silence equilibrium `IsSilenceEquilibrium L n (n * L.p + δ)` with `0 < δ < n * (L.B - L.p)`** (as well as `PositiveFixedPoint L n δ` on `(0, L.B - τ L)` whenever `phi L n (L.B - τ L) < L.B - τ L`, paired with an explicit valid uniform counterexample at weak equality `phi L 3 (L.B - τ L) = L.B - τ L`); and
+(2) **Three Concrete `[0, 10]^K` FTC Evaluations**: evaluates `silenceIntegral` on `U` (`K = 2` critical `γ = 1` unraveling; `K = 3` supercritical `γ = 3/2` unique fixed point `PU3 r = 0`) and `linearLaw` (`K = 2` supercritical `γ = 4/3` unique fixed point `PL2 r = 0`). -/
 theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
     (∀ (L : IIDData) (n : ℕ),
       IsValidIID L →
-      ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)) →
-      phi L n 0 = 0 →
-      HasDerivAt (phi L n) (gamma L n) 0 →
-      1 < gamma L n →
-      phi L n (L.B - τ L) < L.B - τ L →
-      ∃ δ, PositiveFixedPoint L n δ) ∧
+      (∀ (x : Fin n → ℝ) (δ : ℝ), 0 ≤ δ →
+        (SilencePrefers L n x ((n : ℝ) * L.p + δ) ↔ excessSum L n x ≤ δ)) ∧
+      (∀ δ ≤ L.B - τ L, phi L n δ = physPhi L n δ) ∧
+      phi L n 0 = 0 ∧
+      physPhi L n 0 = 0 ∧
+      HasDerivAt (phi L n) (gamma L n) 0 ∧
+      HasDerivAt (physPhi L n) (gamma L n) 0 ∧
+      (1 ≤ n → physPhi L n ((n : ℝ) * (L.B - L.p)) < (n : ℝ) * (L.B - L.p)) ∧
+      (1 ≤ n → 1 < gamma L n →
+        ∃ δ : ℝ, 0 < δ ∧ δ < (n : ℝ) * (L.B - L.p) ∧
+          IsSilenceEquilibrium L n ((n : ℝ) * L.p + δ)) ∧
+      (1 < gamma L n → phi L n (L.B - τ L) < L.B - τ L →
+        ∃ δ, PositiveFixedPoint L n δ)) ∧
     (∃ L : IIDData,
       IsValidIID L ∧
       Flat L ∧
@@ -379,48 +476,35 @@ theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
           (phi linearLaw 2 δ = δ ↔ δ = τ linearLaw * r)) := by
   sorry
 
-/-- **Unified `2^[2]` Carbon Disclosure Model: Baseline Cutoff, `63/20` Second-Attribute Threshold,
-4-Channel Farrell Neologism Failure & 2-Item Bayesian Menu-Neologism Equilibrium**:
-on **every** unified `2^[2]` Carbon disclosure instance `G : CarbonUnified.CarbonInstance`:
-(1) `cutoffP = (39 + √3641)/10` satisfies the baseline silence Bayes identity, `(1 - w) a + 10 w = 137/20`,
-and second-attribute non-revelation holds **if and only if** `63 / 20 ≤ G.c₂` (failing strictly below `63/20`);
-(2) all four single-message Farrell neologism channels (`∅`, `{0}`, `{1}`, `{0, 1}`) fail credibility on `G`; and
-(3) general `MenuStability` (`NoBoundaryTie → StrictPool = Pool`) holds and instantiates on `G`'s
-6-type `2^[2]` sender distribution to yield a verified 2-item `IsBayesianMenuEquilibrium` strictly
-improving every menu item with `NoBoundaryTie` (paired with `tieA`/`tieB` sharpness when `NoBoundaryTie` is omitted). -/
-theorem unified_carbon_game_farrell_failure_and_menu_equilibrium
-    (G : CarbonUnified.CarbonInstance) :
-    let a := G.a; let w := G.w; let c₂ := G.c₂
-    (5 * CarbonUnified.cutoffP ^ 2 - 39 * CarbonUnified.cutoffP - 106 = 0 ∧
-      63 + 11 * (CarbonUnified.cutoffP - 19 / 5) =
-        CarbonUnified.cutoffP * (7 + (CarbonUnified.cutoffP - 19 / 5))) ∧
-    (1 - w) * a + w * 10 = CarbonUnified.priorTarget ∧
-    (CarbonUnified.NoProfitableRevealY a w c₂ ↔ 63 / 20 ≤ c₂) ∧
-    (c₂ < 63 / 20 →
-      ¬ CarbonUnified.NoProfitableRevealY a w c₂ ∧
-      0 < CarbonUnified.deviationGain a w c₂ 10) ∧
-    (∀ Q, ¬ CarbonUnified.CredibleSilenceNeologism a w Q) ∧
-    (∀ x q, ¬ CarbonUnified.CredibleCoord1Neologism a w x q) ∧
-    (∀ r q, 0 ≤ r → ¬ CarbonUnified.CredibleCoord2Neologism r q) ∧
-    (∀ x y c d U Q, ¬ CarbonUnified.CredibleFullNeologism x y c d U Q) ∧
+/-- **Unified Single-Game `2^[2]` Verifiable Disclosure Resolution: Baseline Strict PBE, Complete 4-Mask Farrell Neologism Failure & Strictly Improving 2-Item Menu Equilibrium in the Same Game**:
+(1) in **one single 4-mask verifiable disclosure game `G = CarbonUnified.carbonGame4 a c₂`** (`0 ≤ a ≤ 1`,
+`63 / 20 < c₂ < 199 / 60` over `CarbonBox = Fin 3 × Fin 2` with masks `FourMask = Bool × Bool` and
+additive verifiable mask costs `G.cost t m`):
+- `(carbonBaseStrat4, carbonBasePrice4 a)` is a **strict Perfect Bayesian Equilibrium (`IsStrictPBE4`)** of `G` in which **all four masks** (`maskEmpty, maskAttr1, maskAttr2, maskBoth`) are actively used on path (`∀ m : FourMask, ∃ t, carbonBaseStrat4 t = m`),
+- relative to that exact baseline equilibrium payoff profile `U_base(t) = G.payoff (carbonBasePrice4 a) t (carbonBaseStrat4 t)`, **every single-message Farrell neologism `(m, c, p, I)` fails credibility across all four masks `m : FourMask`** (`¬ IsCredibleNeologism4 G U_base m c p I`),
+- yet inside **the exact same game `G`** (with identical types, weights, valuations, and mask costs `G.cost`), the **2-item menu strategy `(carbonMenuStrat4, carbonMenuPrice4)`** (supported on `{maskEmpty, maskAttr1}`) is a **verified `IsStrictPBE4`** of `G` that **strictly increases the equilibrium payoff of every sender type `t : CarbonBox`** (`∀ t, G.payoff P_base t (carbonBaseStrat4 t) < G.payoff P_menu t (carbonMenuStrat4 t)`) and strictly increases ex-ante sender welfare; and
+(2) general Bayesian `MenuStability` (`NoBoundaryTie → StrictPool = Pool`) holds across arbitrary finite type spaces, with `tieA`/`tieB` proving sharpness when `NoBoundaryTie` is dropped. -/
+theorem unified_carbon_game_farrell_failure_and_menu_equilibrium :
+    (∀ (a c₂ : ℝ), 0 ≤ a → a ≤ 1 → (63 : ℝ) / 20 < c₂ → c₂ < (199 : ℝ) / 60 →
+      let G := CarbonUnified.carbonGame4 a c₂
+      let P_base := CarbonUnified.carbonBasePrice4 a
+      let P_menu := CarbonUnified.carbonMenuPrice4
+      CarbonUnified.IsStrictPBE4 G CarbonUnified.carbonBaseStrat4 P_base ∧
+      (∀ m : CarbonUnified.FourMask, ∃ t, CarbonUnified.carbonBaseStrat4 t = m) ∧
+      (∀ (m : CarbonUnified.FourMask) (c : Option ℝ × Option ℝ) (p : ℝ)
+          (I : Finset CarbonUnified.CarbonBox),
+        ¬ CarbonUnified.IsCredibleNeologism4 G
+            (fun t => G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t)) m c p I) ∧
+      (∀ t, CarbonUnified.carbonMenuStrat4 t = CarbonUnified.maskEmpty ∨
+            CarbonUnified.carbonMenuStrat4 t = CarbonUnified.maskAttr1) ∧
+      CarbonUnified.IsStrictPBE4 G CarbonUnified.carbonMenuStrat4 P_menu ∧
+      (∀ t, G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t) <
+            G.payoff P_menu t (CarbonUnified.carbonMenuStrat4 t)) ∧
+      (∑ t : CarbonUnified.CarbonBox,
+          G.weight t * G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t) <
+       ∑ t : CarbonUnified.CarbonBox,
+          G.weight t * G.payoff P_menu t (CarbonUnified.carbonMenuStrat4 t))) ∧
     CarbonUnified.MenuStability ∧
-    (∀ t, 0 < CarbonUnified.carbonWeight a w t) ∧
-    (∀ s, CarbonUnified.Improves CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu s) ∧
-    (∀ t, CarbonUnified.Optimal CarbonUnified.carbonBaseMenu (CarbonUnified.carbonMenuCost t)
-      (CarbonUnified.carbonMenuChoice t)) ∧
-    CarbonUnified.IsBayesianMenuEquilibrium (CarbonUnified.carbonWeight a w)
-      (CarbonUnified.carbonVal a) CarbonUnified.carbonMenuCost
-      CarbonUnified.carbonPoolMenu CarbonUnified.carbonMenuChoice ∧
-    (∀ t, CarbonUnified.NoBoundaryTie CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-      (CarbonUnified.carbonMenuCost t) (CarbonUnified.carbonMenuChoice t)) ∧
-    (∀ s,
-      (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-        CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
-        CarbonUnified.carbonMenuChoice s).Nonempty ∧
-      CarbonUnified.bayesPoolMean (CarbonUnified.carbonWeight a w) (CarbonUnified.carbonVal a)
-        (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-          CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
-          CarbonUnified.carbonMenuChoice s) = CarbonUnified.carbonPoolMenu s) ∧
     ((∀ s, CarbonUnified.tieA s ≤ CarbonUnified.tieB s) ∧
       CarbonUnified.Optimal CarbonUnified.tieA (fun _ => 0) 2 ∧
       CarbonUnified.Optimal CarbonUnified.tieB (fun _ => 0) 1 ∧

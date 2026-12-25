@@ -2,6 +2,7 @@ module
 
 public import MultiattrDisclosure.Defs
 public import MultiattrDisclosure.Core
+public import MultiattrDisclosure.UpgradeProofs
 public import Mathlib.Analysis.Normed.Module.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Basic
 public import Mathlib.Analysis.Calculus.Deriv.Slope
@@ -1206,15 +1207,68 @@ lemma phi_toData (L : IID) (n : ℕ) :
 
 end V3Internal
 
+private def toUp (L : IIDData) : VerrecchiaPalomarUpgrade.IIDData :=
+  ⟨L.B, L.p, L.c, L.f, L.F⟩
+
+private lemma toUp_valid {L : IIDData} (h : IsValidIID L) :
+    VerrecchiaPalomarUpgrade.IsValidIID (toUp L) :=
+  ⟨h.p_pos, h.c_pos, h.threshold_lt, h.cdf_zero, h.cdf_top, h.cdf_pos,
+   h.density_cont, h.density_nonneg, h.derivative, h.centered⟩
+
+private lemma physMass_toUp (L : IIDData) :
+    ∀ n δ, VerrecchiaPalomarUpgrade.physMass (toUp L) n δ = physMass L n δ
+  | 0, _ => rfl
+  | n + 1, δ => by
+      simp only [VerrecchiaPalomarUpgrade.physMass, physMass, physMass_toUp L n]
+      rfl
+
+private lemma physExcess_toUp (L : IIDData) :
+    ∀ n δ, VerrecchiaPalomarUpgrade.physExcess (toUp L) n δ = physExcess L n δ
+  | 0, _ => rfl
+  | n + 1, δ => by
+      simp only [VerrecchiaPalomarUpgrade.physExcess, physExcess,
+        physMass_toUp L n, physExcess_toUp L n]
+      rfl
+
+private lemma physPhi_toUp (L : IIDData) (n : ℕ) :
+    VerrecchiaPalomarUpgrade.phi (toUp L) n = physPhi L n := by
+  funext δ
+  simp only [VerrecchiaPalomarUpgrade.phi, physPhi, physMass_toUp, physExcess_toUp]
+
+private lemma silenceIntegral_toUp (L : IIDData) :
+    ∀ n t a b, VerrecchiaPalomarUpgrade.silenceIntegral (toUp L) n t a b =
+      silenceIntegral L n t a b
+  | 0, t, a, b => by simp [VerrecchiaPalomarUpgrade.silenceIntegral, silenceIntegral]
+  | n + 1, t, a, b => by
+      simp only [VerrecchiaPalomarUpgrade.silenceIntegral, silenceIntegral,
+        silenceIntegral_toUp L n]
+      rfl
+
+private lemma phi_eq_up_ratio (L : IIDData) (n : ℕ) :
+    phi L n = fun δ =>
+      VerrecchiaPalomarUpgrade.normNumerator (toUp L) n δ /
+        VerrecchiaPalomarUpgrade.normMass (toUp L) n δ := by
+  funext δ
+  simp only [phi, numerator, mass, VerrecchiaPalomarUpgrade.normNumerator,
+    VerrecchiaPalomarUpgrade.normMass, silenceIntegral_toUp L n]
+  rfl
+
 theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
     (∀ (L : IIDData) (n : ℕ),
       IsValidIID L →
-      ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)) →
-      phi L n 0 = 0 →
-      HasDerivAt (phi L n) (gamma L n) 0 →
-      1 < gamma L n →
-      phi L n (L.B - τ L) < L.B - τ L →
-      ∃ δ, PositiveFixedPoint L n δ) ∧
+      (∀ (x : Fin n → ℝ) (δ : ℝ), 0 ≤ δ →
+        (SilencePrefers L n x ((n : ℝ) * L.p + δ) ↔ excessSum L n x ≤ δ)) ∧
+      (∀ δ ≤ L.B - τ L, phi L n δ = physPhi L n δ) ∧
+      phi L n 0 = 0 ∧
+      physPhi L n 0 = 0 ∧
+      HasDerivAt (phi L n) (gamma L n) 0 ∧
+      HasDerivAt (physPhi L n) (gamma L n) 0 ∧
+      (1 ≤ n → physPhi L n ((n : ℝ) * (L.B - L.p)) < (n : ℝ) * (L.B - L.p)) ∧
+      (1 ≤ n → 1 < gamma L n →
+        ∃ δ : ℝ, 0 < δ ∧ δ < (n : ℝ) * (L.B - L.p) ∧
+          IsSilenceEquilibrium L n ((n : ℝ) * L.p + δ)) ∧
+      (1 < gamma L n → phi L n (L.B - τ L) < L.B - τ L →
+        ∃ δ, PositiveFixedPoint L n δ)) ∧
     (∃ L : IIDData,
       IsValidIID L ∧
       Flat L ∧
@@ -1256,68 +1310,90 @@ theorem verrecchia_ftc_phase_transition_and_three_concrete_laws :
   have hMain := V3Internal.verrecchia_ftc_phase_transition_and_three_concrete_laws
   have hU_eq : U = V3Internal.toData V3Internal.U := rfl
   have hLin_eq : linearLaw = V3Internal.toData V3Internal.linearLaw := rfl
-  have hPU3 : PU3 = V3Internal.PU3 := rfl
-  have hPL2 : PL2 = V3Internal.PL2 := rfl
   refine ⟨?_, ?_, V3Internal.toData_valid V3Internal.U,
     V3Internal.toData_valid V3Internal.linearLaw, ?_, ?_, ?_⟩
-  · intro L n hv hc hz hd hg hend
-    let Li := V3Internal.ofData L hv
-    have htd : V3Internal.toData Li = L := by cases L; rfl
-    have hphi : V3Internal.phi Li n = phi L n := by
-      rw [← V3Internal.phi_toData Li n, htd]
-    have htau : V3Internal.τ Li = τ L := rfl
-    have hB : Li.B = L.B := rfl
-    have hgam : V3Internal.gamma Li n = gamma L n := rfl
-    have hres := V3Internal.iid_supercritical_fixed_point Li n
-      (by rw [hphi, hB, htau]; exact hc)
-      (by rw [hphi]; exact hz)
-      (by rw [hphi, hgam]; exact hd)
-      (by rw [hgam]; exact hg)
-      (by rw [hphi, hB, htau]; exact hend)
-    obtain ⟨δ, hδ⟩ := hres
-    exact ⟨δ, by rw [← hB, ← htau] at *; exact hδ.1, by rw [← hphi]; exact hδ.2⟩
+  · intro L n hv
+    have hUp := toUp_valid hv
+    obtain ⟨hpref, hratio, hphi0_up, hder_up, hnder_up, hend_up, heqm_up⟩ :=
+      VerrecchiaPalomarUpgrade.general_verrecchia_slope_and_silence_equilibrium (toUp L) hUp n
+    have hphys_eq := physPhi_toUp L n
+    have hphi_ratio := phi_eq_up_ratio L n
+    have hgam_eq : VerrecchiaPalomarUpgrade.gamma (toUp L) n = gamma L n := rfl
+    have htau_eq : VerrecchiaPalomarUpgrade.τ (toUp L) = τ L := rfl
+    have hD : 0 ≤ L.B - τ L := le_of_lt (sub_pos.mpr hv.threshold_lt)
+    have heq_on : ∀ δ ≤ L.B - τ L, phi L n δ = physPhi L n δ := by
+      intro δ hδ
+      rw [hphi_ratio, ← hphys_eq]
+      exact hratio δ hδ
+    have hphys0 : physPhi L n 0 = 0 := by rw [← hphys_eq]; exact hphi0_up
+    have hphi0 : phi L n 0 = 0 := by rw [heq_on 0 hD, hphys0]
+    have hder_phys : HasDerivAt (physPhi L n) (gamma L n) 0 := by
+      rw [← hphys_eq, ← hgam_eq]; exact hder_up
+    have hder_phi : HasDerivAt (phi L n) (gamma L n) 0 := by
+      rw [hphi_ratio, ← hgam_eq]; exact hnder_up
+    refine ⟨hpref, heq_on, hphi0, hphys0, hder_phi, hder_phys, ?_, ?_, ?_⟩
+    · intro hn
+      rw [← hphys_eq]
+      exact hend_up hn
+    · intro hn hγ
+      obtain ⟨δ, hδ0, hδhi, hsil⟩ := heqm_up hn hγ
+      refine ⟨δ, hδ0, hδhi, hsil.1, ?_⟩
+      simpa [IsSilenceEquilibrium, ← hphys_eq, toUp] using hsil.2
+    · intro hγ hend_sub
+      let Li := V3Internal.ofData L hv
+      have htd : V3Internal.toData Li = L := by cases L; rfl
+      have hphi_li : V3Internal.phi Li n = phi L n := by
+        rw [← V3Internal.phi_toData Li n, htd]
+      have hcont_phys : ContinuousOn (physPhi L n) (Set.Icc 0 (L.B - τ L)) := by
+        rw [← hphys_eq]
+        refine ContinuousOn.div
+          (VerrecchiaPalomarUpgrade.physExcess_continuous (toUp L) hUp n).continuousOn
+          (VerrecchiaPalomarUpgrade.physMass_continuous (toUp L) hUp n).continuousOn ?_
+        intro δ hδ
+        exact ne_of_gt (lt_of_lt_of_le (pow_pos hUp.F_tau_pos n)
+          (VerrecchiaPalomarUpgrade.physMass_bounds (toUp L) hUp n δ hδ.1).1)
+      have hcont_phi : ContinuousOn (phi L n) (Set.Icc 0 (L.B - τ L)) :=
+        hcont_phys.congr fun δ hδ => heq_on δ hδ.2
+      have hres := V3Internal.iid_supercritical_fixed_point Li n
+        (by rw [hphi_li]; exact hcont_phi)
+        (by rw [hphi_li]; exact hphi0)
+        (by rw [hphi_li]; exact hder_phi)
+        hγ
+        (by rw [hphi_li]; exact hend_sub)
+      obtain ⟨δ, hδ⟩ := hres
+      exact ⟨δ, hδ.1, by rw [← hphi_li]; exact hδ.2⟩
   · obtain ⟨Li, hfl, hg, hz, hd, hend, hno⟩ := hMain.2.1
-    refine ⟨V3Internal.toData Li, V3Internal.toData_valid Li, ?_, ?_, ?_, ?_, ?_, ?_⟩
-    · exact hfl
-    · exact hg
-    · simpa [V3Internal.phi_toData] using hz
-    · simpa [V3Internal.phi_toData] using hd
-    · simpa [V3Internal.phi_toData] using hend
-    · intro ⟨δ, hδ1, hδ2⟩
-      exact hno ⟨δ, hδ1, by simpa [V3Internal.phi_toData] using hδ2⟩
+    refine ⟨V3Internal.toData Li, V3Internal.toData_valid Li, hfl, hg,
+      by simpa [V3Internal.phi_toData] using hz,
+      by simpa [V3Internal.phi_toData] using hd,
+      by simpa [V3Internal.phi_toData] using hend, ?_⟩
+    intro ⟨δ, hδ1, hδ2⟩
+    exact hno ⟨δ, hδ1, by simpa [V3Internal.phi_toData] using hδ2⟩
   · obtain ⟨g2, z2, d2, u2, n2⟩ := hMain.2.2.1
     have hp := V3Internal.phi_toData V3Internal.U 2
     refine ⟨by simpa [hU_eq] using g2, by simpa [hU_eq, hp] using z2, by simpa [hU_eq, hp] using d2, ?_, ?_⟩
-    · intro δ hδ
-      simpa [hU_eq, hp] using u2 δ hδ
-    · rintro ⟨δ, h1, h2⟩
-      exact n2 ⟨δ, h1, by simpa [hU_eq, hp] using h2⟩
+    · intro δ hδ; simpa [hU_eq, hp] using u2 δ hδ
+    · rintro ⟨δ, h1, h2⟩; exact n2 ⟨δ, h1, by simpa [hU_eq, hp] using h2⟩
   · obtain ⟨g3, z3, d3, e3, nu3, uniq3, r, hr, hpr, hfp, hiff⟩ := hMain.2.2.2.1
     have hp := V3Internal.phi_toData V3Internal.U 3
     refine ⟨by simpa [hU_eq] using g3, by simpa [hU_eq, hp] using z3, by simpa [hU_eq, hp] using d3,
       by simpa [hU_eq, hp] using e3, ?_, ?_, r, hr, hpr, ?_, ?_⟩
-    · intro hu
-      exact nu3 (fun δ hδ => by simpa [hU_eq, hp] using hu δ hδ)
+    · intro hu; exact nu3 (fun δ hδ => by simpa [hU_eq, hp] using hu δ hδ)
     · obtain ⟨δ, ⟨h1, h2⟩, hun⟩ := uniq3
-      refine ⟨δ, ⟨h1, by simpa [hU_eq, hp] using h2⟩, ?_⟩
-      intro y ⟨hy1, hy2⟩
-      exact hun y ⟨hy1, by simpa [hU_eq, hp] using hy2⟩
+      refine ⟨δ, ⟨h1, by simpa [hU_eq, hp] using h2⟩, fun y ⟨hy1, hy2⟩ =>
+        hun y ⟨hy1, by simpa [hU_eq, hp] using hy2⟩⟩
     · exact ⟨by simpa [hU_eq] using hfp.1, by simpa [hU_eq, hp] using hfp.2⟩
-    · intro δ hδ
-      simpa [hU_eq, hp] using hiff δ hδ
+    · intro δ hδ; simpa [hU_eq, hp] using hiff δ hδ
   · obtain ⟨gl, zl, dl, el, nul, uniql, r, hr, hpr, hfp, hiff⟩ := hMain.2.2.2.2
     have hp := V3Internal.phi_toData V3Internal.linearLaw 2
     refine ⟨by simpa [hLin_eq] using gl, by simpa [hLin_eq, hp] using zl, by simpa [hLin_eq, hp] using dl,
       by simpa [hLin_eq, hp] using el, ?_, ?_, r, hr, hpr, ?_, ?_⟩
-    · intro hu
-      exact nul (fun δ hδ => by simpa [hLin_eq, hp] using hu δ hδ)
+    · intro hu; exact nul (fun δ hδ => by simpa [hLin_eq, hp] using hu δ hδ)
     · obtain ⟨δ, ⟨h1, h2⟩, hun⟩ := uniql
-      refine ⟨δ, ⟨h1, by simpa [hLin_eq, hp] using h2⟩, ?_⟩
-      intro y ⟨hy1, hy2⟩
-      exact hun y ⟨hy1, by simpa [hLin_eq, hp] using hy2⟩
+      refine ⟨δ, ⟨h1, by simpa [hLin_eq, hp] using h2⟩, fun y ⟨hy1, hy2⟩ =>
+        hun y ⟨hy1, by simpa [hLin_eq, hp] using hy2⟩⟩
     · exact ⟨by simpa [hLin_eq] using hfp.1, by simpa [hLin_eq, hp] using hfp.2⟩
-    · intro δ hδ
-      simpa [hLin_eq, hp] using hiff δ hδ
+    · intro δ hδ; simpa [hLin_eq, hp] using hiff δ hδ
 
 namespace CarbonUnified
 
@@ -1538,47 +1614,199 @@ theorem unified_carbon_game_farrell_failure_and_menu_equilibrium (G : CarbonInst
 
 end CarbonUnified
 
-theorem unified_carbon_game_farrell_failure_and_menu_equilibrium
-    (G : CarbonUnified.CarbonInstance) :
-    let a := G.a; let w := G.w; let c₂ := G.c₂
-    (5 * CarbonUnified.cutoffP ^ 2 - 39 * CarbonUnified.cutoffP - 106 = 0 ∧
-      63 + 11 * (CarbonUnified.cutoffP - 19 / 5) =
-        CarbonUnified.cutoffP * (7 + (CarbonUnified.cutoffP - 19 / 5))) ∧
-    (1 - w) * a + w * 10 = CarbonUnified.priorTarget ∧
-    (CarbonUnified.NoProfitableRevealY a w c₂ ↔ 63 / 20 ≤ c₂) ∧
-    (c₂ < 63 / 20 →
-      ¬ CarbonUnified.NoProfitableRevealY a w c₂ ∧
-      0 < CarbonUnified.deviationGain a w c₂ 10) ∧
-    (∀ Q, ¬ CarbonUnified.CredibleSilenceNeologism a w Q) ∧
-    (∀ x q, ¬ CarbonUnified.CredibleCoord1Neologism a w x q) ∧
-    (∀ r q, 0 ≤ r → ¬ CarbonUnified.CredibleCoord2Neologism r q) ∧
-    (∀ x y c d U Q, ¬ CarbonUnified.CredibleFullNeologism x y c d U Q) ∧
+private def toMaskU : CarbonUnified.FourMask → VerrecchiaPalomarUpgrade.Mask
+  | (false, false) => .empty
+  | (true, false) => .attr1
+  | (false, true) => .attr2
+  | (true, true) => .both
+
+private def ofMaskU : VerrecchiaPalomarUpgrade.Mask → CarbonUnified.FourMask
+  | .empty => (false, false)
+  | .attr1 => (true, false)
+  | .attr2 => (false, true)
+  | .both => (true, true)
+
+private lemma to_of_maskU (m : VerrecchiaPalomarUpgrade.Mask) : toMaskU (ofMaskU m) = m := by
+  cases m <;> rfl
+
+private lemma of_to_maskU (m : CarbonUnified.FourMask) : ofMaskU (toMaskU m) = m := by
+  rcases m with ⟨b1, b2⟩; cases b1 <;> cases b2 <;> rfl
+
+private lemma toMaskU_inj {m1 m2 : CarbonUnified.FourMask} (h : toMaskU m1 = toMaskU m2) :
+    m1 = m2 := by
+  rw [← of_to_maskU m1, ← of_to_maskU m2, h]
+
+private lemma cost_bridge (a c₂ : ℝ) (ha1 : a ≤ 1) (t : CarbonUnified.CarbonBox)
+    (m : CarbonUnified.FourMask) :
+    (CarbonUnified.carbonGame4 a c₂).cost t m =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).cost t (toMaskU m) := by
+  rcases m with ⟨b1, b2⟩
+  cases b1 <;> cases b2 <;>
+    simp [CarbonUnified.TwoAttrGameData.cost, VerrecchiaPalomarUpgrade.TwoAttrGame.cost,
+      CarbonUnified.carbonGame4, VerrecchiaPalomarUpgrade.carbonGame, toMaskU]
+
+private lemma cert_bridge (a c₂ : ℝ) (ha1 : a ≤ 1) (t : CarbonUnified.CarbonBox)
+    (m : CarbonUnified.FourMask) :
+    (CarbonUnified.carbonGame4 a c₂).cert t m =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).cert t (toMaskU m) := by
+  rcases m with ⟨b1, b2⟩
+  cases b1 <;> cases b2 <;>
+    simp [CarbonUnified.TwoAttrGameData.cert, VerrecchiaPalomarUpgrade.TwoAttrGame.cert,
+      CarbonUnified.carbonGame4, VerrecchiaPalomarUpgrade.carbonGame, toMaskU]
+
+private lemma basePrice_bridge (a : ℝ) (m : CarbonUnified.FourMask)
+    (c : Option ℝ × Option ℝ) :
+    CarbonUnified.carbonBasePrice4 a m c =
+      VerrecchiaPalomarUpgrade.carbonBasePrice a (toMaskU m) c := by
+  rcases m with ⟨b1, b2⟩
+  rcases c with ⟨o1, o2⟩
+  cases b1 <;> cases b2 <;> cases o1 <;> cases o2 <;>
+    rfl
+
+private lemma menuPrice_bridge (m : CarbonUnified.FourMask)
+    (c : Option ℝ × Option ℝ) :
+    CarbonUnified.carbonMenuPrice4 m c =
+      VerrecchiaPalomarUpgrade.carbonMenuPrice (toMaskU m) c := by
+  rcases m with ⟨b1, b2⟩
+  rcases c with ⟨o1, o2⟩
+  cases b1 <;> cases b2 <;> cases o1 <;> cases o2 <;>
+    rfl
+
+private lemma baseStrat_bridge (t : CarbonUnified.CarbonBox) :
+    toMaskU (CarbonUnified.carbonBaseStrat4 t) =
+      VerrecchiaPalomarUpgrade.carbonBaseStrat t := by
+  unfold CarbonUnified.carbonBaseStrat4 VerrecchiaPalomarUpgrade.carbonBaseStrat
+  split_ifs <;> rfl
+
+private lemma menuStrat_bridge (t : CarbonUnified.CarbonBox) :
+    toMaskU (CarbonUnified.carbonMenuStrat4 t) =
+      VerrecchiaPalomarUpgrade.carbonMenuStrat t := by
+  unfold CarbonUnified.carbonMenuStrat4 VerrecchiaPalomarUpgrade.carbonMenuStrat
+  split_ifs <;> rfl
+
+private lemma pbe_bridge (a c₂ : ℝ) (ha1 : a ≤ 1)
+    (σ4 : CarbonUnified.CarbonBox → CarbonUnified.FourMask)
+    (σu : CarbonUnified.CarbonBox → VerrecchiaPalomarUpgrade.Mask)
+    (P4 : CarbonUnified.FourMask → Option ℝ × Option ℝ → ℝ)
+    (Pu : VerrecchiaPalomarUpgrade.Mask → Option ℝ × Option ℝ → ℝ)
+    (hσ : ∀ t, toMaskU (σ4 t) = σu t)
+    (hP : ∀ m c, P4 m c = Pu (toMaskU m) c)
+    (hu : VerrecchiaPalomarUpgrade.IsStrictPBE
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1) σu Pu) :
+    CarbonUnified.IsStrictPBE4 (CarbonUnified.carbonGame4 a c₂) σ4 P4 := by
+  have hw_eq : ∀ t, (CarbonUnified.carbonGame4 a c₂).weight t =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).weight t := fun _ => rfl
+  have htot_eq : ∀ t, (CarbonUnified.carbonGame4 a c₂).totalVal t =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).totalVal t := fun _ => rfl
+  have hpay_eq : ∀ t m, (CarbonUnified.carbonGame4 a c₂).payoff P4 t m =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).payoff Pu t (toMaskU m) := by
+    intro t m
+    simp only [CarbonUnified.TwoAttrGameData.payoff, VerrecchiaPalomarUpgrade.TwoAttrGame.payoff,
+      hP, cert_bridge a c₂ ha1, cost_bridge a c₂ ha1]
+  refine ⟨fun t => by rw [hw_eq]; exact (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).weight_pos t,
+    ?_, ?_, ?_⟩
+  · intro t m hne
+    have hne' : toMaskU m ≠ σu t := by
+      rw [← hσ t]; exact fun h => hne (toMaskU_inj h)
+    have hlt := hu.sender_opt t (toMaskU m) hne'
+    simpa [hpay_eq, hσ] using hlt
+  · intro m c pool hne
+    have hpool : Finset.univ.filter (fun t => σ4 t = m ∧ (CarbonUnified.carbonGame4 a c₂).cert t m = c) =
+        Finset.univ.filter (fun t => σu t = toMaskU m ∧
+          (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).cert t (toMaskU m) = c) := by
+      ext t
+      simp only [Finset.mem_filter, Finset.mem_univ, true_and, ← hσ t, cert_bridge a c₂ ha1]
+      exact ⟨fun ⟨h1, h2⟩ => ⟨congrArg toMaskU h1, h2⟩, fun ⟨h1, h2⟩ => ⟨toMaskU_inj h1, h2⟩⟩
+    have hne' : (Finset.univ.filter (fun t => σu t = toMaskU m ∧
+        (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).cert t (toMaskU m) = c)).Nonempty := by
+      simpa only [pool, hpool] using hne
+    have hb := hu.on_path_bayes (toMaskU m) c hne'
+    dsimp only [pool]
+    rw [hpool]
+    simpa only [hw_eq, hP, htot_eq] using hb
+  · intro m c ⟨t₀, ht₀⟩
+    rw [cert_bridge a c₂ ha1] at ht₀
+    obtain ⟨I, hIne, hIc, hIsum⟩ := hu.supported_beliefs (toMaskU m) c ⟨t₀, ht₀⟩
+    refine ⟨I, hIne, fun t ht => by rw [cert_bridge a c₂ ha1]; exact hIc t ht, ?_⟩
+    simpa only [hw_eq, hP, htot_eq] using hIsum
+
+theorem unified_carbon_game_farrell_failure_and_menu_equilibrium :
+    (∀ (a c₂ : ℝ), 0 ≤ a → a ≤ 1 → (63 : ℝ) / 20 < c₂ → c₂ < (199 : ℝ) / 60 →
+      let G := CarbonUnified.carbonGame4 a c₂
+      let P_base := CarbonUnified.carbonBasePrice4 a
+      let P_menu := CarbonUnified.carbonMenuPrice4
+      CarbonUnified.IsStrictPBE4 G CarbonUnified.carbonBaseStrat4 P_base ∧
+      (∀ m : CarbonUnified.FourMask, ∃ t, CarbonUnified.carbonBaseStrat4 t = m) ∧
+      (∀ (m : CarbonUnified.FourMask) (c : Option ℝ × Option ℝ) (p : ℝ)
+          (I : Finset CarbonUnified.CarbonBox),
+        ¬ CarbonUnified.IsCredibleNeologism4 G
+            (fun t => G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t)) m c p I) ∧
+      (∀ t, CarbonUnified.carbonMenuStrat4 t = CarbonUnified.maskEmpty ∨
+            CarbonUnified.carbonMenuStrat4 t = CarbonUnified.maskAttr1) ∧
+      CarbonUnified.IsStrictPBE4 G CarbonUnified.carbonMenuStrat4 P_menu ∧
+      (∀ t, G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t) <
+            G.payoff P_menu t (CarbonUnified.carbonMenuStrat4 t)) ∧
+      (∑ t : CarbonUnified.CarbonBox,
+          G.weight t * G.payoff P_base t (CarbonUnified.carbonBaseStrat4 t) <
+       ∑ t : CarbonUnified.CarbonBox,
+          G.weight t * G.payoff P_menu t (CarbonUnified.carbonMenuStrat4 t))) ∧
     CarbonUnified.MenuStability ∧
-    (∀ t, 0 < CarbonUnified.carbonWeight a w t) ∧
-    (∀ s, CarbonUnified.Improves CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu s) ∧
-    (∀ t, CarbonUnified.Optimal CarbonUnified.carbonBaseMenu (CarbonUnified.carbonMenuCost t)
-      (CarbonUnified.carbonMenuChoice t)) ∧
-    CarbonUnified.IsBayesianMenuEquilibrium (CarbonUnified.carbonWeight a w)
-      (CarbonUnified.carbonVal a) CarbonUnified.carbonMenuCost
-      CarbonUnified.carbonPoolMenu CarbonUnified.carbonMenuChoice ∧
-    (∀ t, CarbonUnified.NoBoundaryTie CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-      (CarbonUnified.carbonMenuCost t) (CarbonUnified.carbonMenuChoice t)) ∧
-    (∀ s,
-      (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-        CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
-        CarbonUnified.carbonMenuChoice s).Nonempty ∧
-      CarbonUnified.bayesPoolMean (CarbonUnified.carbonWeight a w) (CarbonUnified.carbonVal a)
-        (CarbonUnified.StrictPool CarbonUnified.carbonBaseMenu CarbonUnified.carbonPoolMenu
-          CarbonUnified.carbonMenuCost CarbonUnified.carbonMenuChoice
-          CarbonUnified.carbonMenuChoice s) = CarbonUnified.carbonPoolMenu s) ∧
     ((∀ s, CarbonUnified.tieA s ≤ CarbonUnified.tieB s) ∧
       CarbonUnified.Optimal CarbonUnified.tieA (fun _ => 0) 2 ∧
       CarbonUnified.Optimal CarbonUnified.tieB (fun _ => 0) 1 ∧
       CarbonUnified.Improves CarbonUnified.tieA CarbonUnified.tieB 1 ∧
       CarbonUnified.StrictPool CarbonUnified.tieA CarbonUnified.tieB
         (fun (_ : PUnit) (_ : Fin 3) => 0) (fun _ => 2) (fun _ => 1) 1 ≠
-        CarbonUnified.Pool (fun (_ : PUnit) => (1 : Fin 3)) 1) :=
-  CarbonUnified.unified_carbon_game_farrell_failure_and_menu_equilibrium G
+        CarbonUnified.Pool (fun (_ : PUnit) => (1 : Fin 3)) 1) := by
+  have hOld := CarbonUnified.unified_carbon_game_farrell_failure_and_menu_equilibrium
+    ⟨1, 13 / 20, 63 / 20, Or.inl ⟨rfl, rfl⟩⟩
+  refine ⟨?_, hOld.2.2.2.2.2.2.2.2.1,
+    hOld.2.2.2.2.2.2.2.2.2.2.2.2.2.2.2⟩
+  intro a c₂ ha0 ha1 hlo hhi
+  obtain ⟨hpbe_b, hon, hno_neo, hmenu_supp, hpbe_m, hgain, hwelf⟩ :=
+    VerrecchiaPalomarUpgrade.unified_carbon_single_game_neologism_and_menu_resolution
+      a c₂ ha0 ha1 hlo hhi
+  have hpay_b : ∀ t, (CarbonUnified.carbonGame4 a c₂).payoff (CarbonUnified.carbonBasePrice4 a) t
+      (CarbonUnified.carbonBaseStrat4 t) =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).payoff
+        (VerrecchiaPalomarUpgrade.carbonBasePrice a) t
+        (VerrecchiaPalomarUpgrade.carbonBaseStrat t) := by
+    intro t
+    simp only [CarbonUnified.TwoAttrGameData.payoff, VerrecchiaPalomarUpgrade.TwoAttrGame.payoff,
+      basePrice_bridge, cert_bridge a c₂ ha1, cost_bridge a c₂ ha1, baseStrat_bridge]
+  have hpay_m : ∀ t, (CarbonUnified.carbonGame4 a c₂).payoff CarbonUnified.carbonMenuPrice4 t
+      (CarbonUnified.carbonMenuStrat4 t) =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).payoff
+        VerrecchiaPalomarUpgrade.carbonMenuPrice t
+        (VerrecchiaPalomarUpgrade.carbonMenuStrat t) := by
+    intro t
+    simp only [CarbonUnified.TwoAttrGameData.payoff, VerrecchiaPalomarUpgrade.TwoAttrGame.payoff,
+      menuPrice_bridge, cert_bridge a c₂ ha1, cost_bridge a c₂ ha1, menuStrat_bridge]
+  have hw_eq : ∀ t, (CarbonUnified.carbonGame4 a c₂).weight t =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).weight t := fun _ => rfl
+  have htot_eq : ∀ t, (CarbonUnified.carbonGame4 a c₂).totalVal t =
+      (VerrecchiaPalomarUpgrade.carbonGame a c₂ ha1).totalVal t := fun _ => rfl
+  refine ⟨pbe_bridge a c₂ ha1 _ _ _ _ baseStrat_bridge (basePrice_bridge a) hpbe_b,
+    ?_, ?_, ?_,
+    pbe_bridge a c₂ ha1 _ _ _ _ menuStrat_bridge menuPrice_bridge hpbe_m,
+    fun t => by rw [hpay_b, hpay_m]; exact hgain t,
+    by simpa only [hw_eq, hpay_b, hpay_m] using hwelf⟩
+  · intro m
+    obtain ⟨t, ht⟩ := hon (toMaskU m)
+    exact ⟨t, toMaskU_inj (by rw [baseStrat_bridge, ht])⟩
+  · intro m c p I hcred
+    apply hno_neo (toMaskU m) c p I
+    rcases hcred with ⟨h1, h2, h3, h4, ⟨t₁, ht₁, hs₁⟩, h6⟩
+    refine ⟨h1,
+      fun t ht => by rw [← cert_bridge a c₂ ha1]; exact h2 t ht,
+      fun t ht => by simpa only [hpay_b t, cost_bridge a c₂ ha1] using h3 t ht,
+      fun t hc hs => h4 t (by rw [cert_bridge a c₂ ha1]; exact hc)
+        (by simpa only [hpay_b t, cost_bridge a c₂ ha1] using hs),
+      ⟨t₁, ht₁, by simpa only [hpay_b t₁, cost_bridge a c₂ ha1] using hs₁⟩,
+      by simpa only [hw_eq, htot_eq] using h6⟩
+  · intro t
+    unfold CarbonUnified.carbonMenuStrat4
+    split_ifs <;> simp
 
 end
 

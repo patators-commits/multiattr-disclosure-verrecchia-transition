@@ -107,7 +107,7 @@ def MixedPBE (π : Fin 3 → ℚ) : Prop :=
 
 end ThreeAtom
 
-/-! ### II. Differentiable I.I.D. Attribute Laws, Oriented Silence Integrals & Concrete Models -/
+/-! ### II. Differentiable I.I.D. Attribute Laws, Silence-Pool Equilibrium & Origin-Slope Operators -/
 
 structure IIDData where
   B : ℝ
@@ -169,6 +169,35 @@ def numerator (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
 def phi (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
   numerator L n δ / mass L n δ
 
+def maskPayoff (L : IIDData) (n : ℕ) (x : Fin n → ℝ) (P_sil : ℝ)
+    (S : Finset (Fin n)) : ℝ :=
+  if S = ∅ then P_sil else ∑ i ∈ S, (x i - L.c) + ∑ _i ∈ Sᶜ, L.p
+
+def excessSum (L : IIDData) (n : ℕ) (x : Fin n → ℝ) : ℝ :=
+  ∑ i : Fin n, max 0 (x i - τ L)
+
+def SilencePrefers (L : IIDData) (n : ℕ) (x : Fin n → ℝ) (P_sil : ℝ) : Prop :=
+  ∀ S : Finset (Fin n), maskPayoff L n x P_sil S ≤ maskPayoff L n x P_sil ∅
+
+def physMass (L : IIDData) : ℕ → ℝ → ℝ
+  | 0, _ => 1
+  | n + 1, δ =>
+      L.F (τ L) * physMass L n δ +
+        ∫ v in (0 : ℝ)..min δ (L.B - τ L), physMass L n (δ - v) * L.f (τ L + v)
+
+def physExcess (L : IIDData) : ℕ → ℝ → ℝ
+  | 0, _ => 0
+  | n + 1, δ =>
+      L.F (τ L) * physExcess L n δ +
+        ∫ v in (0 : ℝ)..min δ (L.B - τ L),
+          (physExcess L n (δ - v) + (L.c + v) * physMass L n (δ - v)) * L.f (τ L + v)
+
+def physPhi (L : IIDData) (n : ℕ) (δ : ℝ) : ℝ :=
+  physExcess L n δ / physMass L n δ
+
+def IsSilenceEquilibrium (L : IIDData) (n : ℕ) (P_sil : ℝ) : Prop :=
+  (n : ℝ) * L.p ≤ P_sil ∧ P_sil = (n : ℝ) * L.p + physPhi L n (P_sil - (n : ℝ) * L.p)
+
 def Flat (L : IIDData) : Prop :=
   L.p / τ L = 1 / 2 ∧ L.c / τ L = 1 / 2 ∧ ∀ z, rho L z = 1
 
@@ -181,7 +210,7 @@ def PositiveFixedPoint (L : IIDData) (n : ℕ) (δ : ℝ) : Prop :=
 def PU3 (t : ℝ) : ℝ := t ^ 3 + 6 * t ^ 2 - 12
 def PL2 (t : ℝ) : ℝ := 3 * t ^ 4 + 20 * t ^ 3 + 40 * t ^ 2 - 30
 
-/-! ### III. Unified `2^[2]` Carbon Disclosure Model (`CarbonUnified`) -/
+/-! ### III. Unified Single-Game `2^[2]` Verifiable Disclosure & Bayesian Menu Stability -/
 
 namespace CarbonUnified
 
@@ -265,6 +294,96 @@ def carbonPoolMenu : Fin 2 → ℝ := menu priorTarget
 def carbonMenuChoice (t : CarbonType) : Fin 2 := if t.1 = 2 then 1 else 0
 def tieA (s : Fin 3) : ℝ := if s = 2 then -1 else -2
 def tieB (s : Fin 3) : ℝ := if s = 0 then -2 else -1
+
+/-! #### Unified 4-Mask Verifiable Disclosure Game (`TwoAttrGameData` on `FourMask = Bool × Bool`) -/
+
+abbrev FourMask : Type := Bool × Bool
+def maskEmpty : FourMask := (false, false)
+def maskAttr1 : FourMask := (true, false)
+def maskAttr2 : FourMask := (false, true)
+def maskBoth : FourMask := (true, true)
+
+structure TwoAttrGameData (Θ : Type*) where
+  weight : Θ → ℝ
+  val1 : Θ → ℝ
+  val2 : Θ → ℝ
+  cost1 : Θ → ℝ
+  cost2 : Θ → ℝ
+
+def TwoAttrGameData.totalVal {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ) : ℝ :=
+  G.val1 t + G.val2 t
+
+def TwoAttrGameData.cost {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ) (m : FourMask) : ℝ :=
+  (if m.1 then G.cost1 t else 0) + (if m.2 then G.cost2 t else 0)
+
+def TwoAttrGameData.cert {Θ : Type*} (G : TwoAttrGameData Θ) (t : Θ)
+    (m : FourMask) : Option ℝ × Option ℝ :=
+  (if m.1 then some (G.val1 t) else none, if m.2 then some (G.val2 t) else none)
+
+def TwoAttrGameData.payoff {Θ : Type*} (G : TwoAttrGameData Θ)
+    (P : FourMask → Option ℝ × Option ℝ → ℝ) (t : Θ) (m : FourMask) : ℝ :=
+  P m (G.cert t m) - G.cost t m
+
+structure IsStrictPBE4 {Θ : Type*} [Fintype Θ] [DecidableEq Θ]
+    (G : TwoAttrGameData Θ) (σ : Θ → FourMask)
+    (P : FourMask → Option ℝ × Option ℝ → ℝ) : Prop where
+  weight_pos : ∀ t, 0 < G.weight t
+  sender_opt : ∀ t m, m ≠ σ t → G.payoff P t m < G.payoff P t (σ t)
+  on_path_bayes : ∀ (m : FourMask) (c : Option ℝ × Option ℝ),
+    let pool := Finset.univ.filter (fun t => σ t = m ∧ G.cert t m = c)
+    pool.Nonempty → ∑ t ∈ pool, G.weight t * (P m c - G.totalVal t) = 0
+  supported_beliefs : ∀ (m : FourMask) (c : Option ℝ × Option ℝ),
+    (∃ t, G.cert t m = c) →
+    ∃ I : Finset Θ, I.Nonempty ∧ (∀ t ∈ I, G.cert t m = c) ∧
+      ∑ t ∈ I, G.weight t * (P m c - G.totalVal t) = 0
+
+def IsCredibleNeologism4 {Θ : Type*} [Fintype Θ] [DecidableEq Θ]
+    (G : TwoAttrGameData Θ) (U_base : Θ → ℝ)
+    (m : FourMask) (c : Option ℝ × Option ℝ) (p : ℝ) (I : Finset Θ) : Prop :=
+  I.Nonempty ∧
+  (∀ t ∈ I, G.cert t m = c) ∧
+  (∀ t ∈ I, U_base t ≤ p - G.cost t m) ∧
+  (∀ t : Θ, G.cert t m = c → U_base t < p - G.cost t m → t ∈ I) ∧
+  (∃ t ∈ I, U_base t < p - G.cost t m) ∧
+  0 ≤ ∑ t ∈ I, G.weight t * (G.totalVal t - p)
+
+abbrev CarbonBox : Type := Fin 3 × Fin 2
+
+def carbonGame4 (a c₂ : ℝ) : TwoAttrGameData CarbonBox where
+  weight t := if t.2.val = 0 then (63 : ℝ) / 20 else (137 : ℝ) / 20 - a
+  val1 t := if t.1.val = 0 then 9 else 11
+  val2 t := if t.2.val = 0 then a else 10
+  cost1 t := if t.1.val = 0 then 100 else if t.1.val = 1 then 4 else (1 : ℝ) / 2
+  cost2 _ := c₂
+
+def carbonBaseStrat4 (t : CarbonBox) : FourMask :=
+  if t.1.val = 2 then
+    if t.2.val = 0 then maskAttr1 else maskBoth
+  else
+    if t.2.val = 0 then maskEmpty else maskAttr2
+
+def carbonMenuStrat4 (t : CarbonBox) : FourMask :=
+  if t.1.val = 2 then maskAttr1 else maskEmpty
+
+def carbonBasePrice4 (a : ℝ) (m : FourMask) (c : Option ℝ × Option ℝ) : ℝ :=
+  match m, c with
+  | (false, false), _ => 10 + a
+  | (true, false), (some v1, _) => v1 + a
+  | (true, false), (none, _) => 10 + a
+  | (false, true), (_, some v2) => 10 + v2
+  | (false, true), (_, none) => 10 + a
+  | (true, true), (some v1, some v2) => v1 + v2
+  | (true, true), _ => 10 + a
+
+def carbonMenuPrice4 (m : FourMask) (c : Option ℝ × Option ℝ) : ℝ :=
+  match m, c with
+  | (false, false), _ => 10 + (137 : ℝ) / 20
+  | (true, false), (some v1, _) => v1 + (137 : ℝ) / 20
+  | (true, false), (none, _) => 10 + (137 : ℝ) / 20
+  | (false, true), (_, some v2) => 10 + v2
+  | (false, true), (_, none) => 10 + (137 : ℝ) / 20
+  | (true, true), (some v1, some v2) => v1 + v2
+  | (true, true), _ => 10 + (137 : ℝ) / 20
 
 end CarbonUnified
 

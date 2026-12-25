@@ -2,7 +2,7 @@
 version: "v0.4"
 
 project:
-  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Costly Subadditive & 3-Atom Game Obstructions, FTC Verrecchia Phase Transitions, and Unified Menu-Neologism Resolution"
+  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Costly Subadditive & 3-Atom Game Obstructions, Unconditional Verrecchia Origin-Slope Phase Transitions, and Single-Game Menu-Neologism Resolution"
   description: >-
     Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide)
     of multi-attribute costly verifiable disclosure on 2^[K] (adapting Voskresenskii,
@@ -14,20 +14,25 @@ project:
     mixed-equilibrium characterization in the 3-atom costly disclosure game
     (ThreeAtom.MixedPBE pi <-> 2*pi_0 < pi_1 or 5*pi_0 + 2*pi_1 < pi_2, ruling out mixed PBE on
     the uniform prior);
-    (2) Fundamental-Theorem-of-Calculus derivation of the multi-attribute Verrecchia silence-pool
-    phase transition via iterated silence-simplex integrals silenceIntegral over differentiable
-    i.i.d. laws IsValidIID L: proves supercritical interior fixed-point existence under
-    1 < gamma(L, K) and strict upper-boundary contraction phi(B - tau) < B - tau, proves sharpness
-    of the strict endpoint inequality via an explicit valid uniform law satisfying
-    phi(B - tau) = B - tau with no open-interior fixed point, and evaluates silenceIntegral
-    directly via FTC on three concrete [0, 10] laws (K = 2 uniform gamma = 1 unraveling; K = 3
-    uniform gamma = 3/2 unique interior fixed point PU3(r) = 0; K = 2 linear density f(x) = x/50,
-    gamma = 4/3 unique interior fixed point PL2(r) = 0); and
-    (3) Unified 2^[2] Carbon disclosure model (CarbonUnified.CarbonInstance): proves on one unified
-    game instance the baseline Bayes cutoff cutoffP = (39 + sqrt(3641))/10, exact second-attribute
-    non-revelation threshold NoProfitableRevealY <-> 63/20 <= c_2, complete 4-channel failure of
-    Farrell single-message neologisms, general NoBoundaryTie menu stability, and the verified
-    2-item Bayesian menu-neologism equilibrium resolving the baseline inefficiency.
+    (2) Unconditional general n-attribute Verrecchia origin-slope theorem and silence-equilibrium
+    phase transition: for every valid differentiable i.i.d. law IsValidIID L and every n, proves
+    sender silence preference across all 2^n masks (SilencePrefers L n x (n*p + delta) <->
+    excessSum L n x <= delta), proves agreement of the normalized silenceIntegral operator phi and
+    clamped physical Bayesian operator physPhi on delta <= B - tau, proves unconditionally
+    phi L n 0 = 0, physPhi L n 0 = 0, HasDerivAt (phi L n) (gamma L n) 0, and
+    HasDerivAt (physPhi L n) (gamma L n) 0 directly from IsValidIID L (using only continuity of f),
+    proves automatic terminal contraction physPhi L n (n*(B - p)) < n*(B - p) and unconditional
+    interior Bayesian silence-equilibrium existence whenever 1 < gamma L n, and evaluates three
+    concrete [0, 10] laws via FTC (K = 2 uniform gamma = 1 unraveling; K = 3 uniform gamma = 3/2
+    unique interior fixed point PU3(r) = 0; K = 2 linear density f(x) = x/50, gamma = 4/3 unique
+    interior fixed point PL2(r) = 0); and
+    (3) Single-game 2^[2] verifiable disclosure resolution (carbonGame4 a c_2 on FourMask =
+    Bool x Bool): formalizes one shared 4-mask verifiable disclosure game in which the baseline
+    strategy profile is a verified strict PBE (IsStrictPBE4) using all four masks on path, every
+    single-message Farrell neologism across all four masks fails credibility relative to that
+    exact baseline equilibrium, and a feasible 2-item menu strategy ({maskEmpty, maskAttr1}) in
+    the exact same game forms a strict PBE strictly increasing every sender type's payoff and
+    ex-ante welfare, paired with general Bayesian MenuStability (NoBoundaryTie -> StrictPool = Pool).
   authors:
     - "Aleksei Voskresenskii"
   license: "Apache-2.0"
@@ -51,9 +56,9 @@ sources:
     note: >-
       Formalizes the multi-attribute verifiable-disclosure PBE unraveling characterization,
       strictly subadditive bundle-cost unraveling failure, 3-atom mixed-PBE characterization,
-      iterated silence-simplex FTC derivation of the Verrecchia phase transition across K = 2
-      uniform, K = 3 uniform, and K = 2 linear density laws on [0, 10], and the unified 2^[2]
-      Carbon 4-channel Farrell failure and 2-item Bayesian menu-neologism resolution.
+      unconditional n-attribute derivation of phi'(0) = gamma_n and interior Bayesian silence
+      equilibria from IsValidIID L, and the unified single-game 4-mask Farrell neologism failure
+      and strictly Pareto-improving 2-item menu PBE.
   - title: "Discretionary Disclosure"
     authors:
       - "Robert E. Verrecchia"
@@ -80,9 +85,8 @@ status:
     Complete sorry-free formalization of all three flagship theorems in Challenge.lean
     (costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games,
     verrecchia_ftc_phase_transition_and_three_concrete_laws, and
-    unified_carbon_game_farrell_failure_and_menu_equilibrium, together with supporting measure
-    and equilibrium lemmas in MultiattrDisclosure.Core) using zero sorry, zero native_decide, and
-    only standard Lean axioms [propext, Classical.choice, Quot.sound].
+    unified_carbon_game_farrell_failure_and_menu_equilibrium) using zero sorry, zero
+    native_decide, and only standard Lean axioms [propext, Classical.choice, Quot.sound].
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -99,18 +103,19 @@ automation:
         - "gemini-4-carbon"
       framework: "Cross-Architecture Adversarial Falsification & Quantifier Audit Protocol + Google Antigravity"
       tool_setup: >-
-        Adversarial multi-model proof synthesis, exact rational equilibrium and root-isolation
-        regression over Q, quantifier court auditing, and complete Lean 4.37.1 + Mathlib v4.37.1
-        formalization verified via lake comparator (Lean kernel, con-ron, and NanoDa) with zero
-        sorry and zero native_decide.
+        Adversarial multi-model proof synthesis, exact symbolic convolution-jet and 6-type PBE /
+        neologism verification over Q, quantifier court auditing, and complete Lean 4.37.1 +
+        Mathlib v4.37.1 formalization verified via lake comparator (Lean kernel, con-ron, and
+        NanoDa) with zero sorry and zero native_decide.
       cost:
         wall_time: "1 day"
         spend_usd: "subscription-based"
         hardware: "Linux 12-thread verification node + local Windows workstation"
       prompting_notes: >-
-        Adversarial audit identified the exact weak-threshold necessity 63/20 <= c_2 in CarbonGame,
-        the 3-atom mixed-PBE prior characterization, and the weak-endpoint boundary fixed-point
-        counterexample phi(B - tau) = B - tau before synthesizing complete sorry-free Lean 4 proofs.
+        Proved the general n-attribute Verrecchia origin-slope identity HasDerivAt (phi L n)
+        (gamma L n) 0 unconditionally from IsValidIID L via clamped physical silence convolutions,
+        and formalized the baseline strict PBE, 4-mask Farrell neologism failure, and strictly
+        payoff-improving 2-item menu PBE inside one shared 4-mask verifiable disclosure game.
   spend_usd: "subscription-based"
   notes: >-
     Research directed and audited by Aleksei Voskresenskii (ORCID 0009-0001-8385-9704),
@@ -118,23 +123,25 @@ automation:
 
 fidelity:
   divergences: >-
-    (1) In Theorem 2, multi-attribute silence-pool moments are computed directly via iterated
-    interval integrals silenceIntegral over differentiable i.i.d. laws IsValidIID L using the
-    Fundamental Theorem of Calculus (eliminating abstract Regular and ShellBridge axioms), and the
-    K = 2 linear density law on [0, 10] (f(x) = x/50, F(x) = x^2/100) is centered at p = 8/3,
-    c = 4/3 (tau = 4, gamma = 4/3 > 1) so int_0^tau (x - p) f(x) dx = 0 holds identically.
-    (2) In Theorem 1, the 3-atom costly disclosure model proves the exact prior-weight dichotomy
-    ThreeAtom.MixedPBE pi <-> 2*pi_0 < pi_1 or 5*pi_0 + 2*pi_1 < pi_2 (showing mixed PBE is
-    impossible on the uniform prior while non-empty on heavy upper-tail priors).
+    (1) In Theorem 2, both the normalized iterated integral operator phi and the support-clamped
+    physical Bayesian silence operator physPhi are formalized, proving agreement on delta <= B - tau,
+    unconditional origin derivative gamma(L, n) at 0 for all IsValidIID L and n, and unconditional
+    saturation physPhi(n*(B - p)) = n*(E[X] - p) < n*(B - p) yielding interior Bayesian silence
+    equilibria whenever gamma(L, n) > 1.
+    (2) In Theorem 3, the 4-channel Farrell neologism failure and 2-item menu resolution are
+    formalized within one shared finite 4-mask verifiable disclosure game carbonGame4 a c_2
+    (0 <= a <= 1, 63/20 < c_2 < 199/60) where all four masks are active in the baseline strict PBE
+    and the 2-item menu {maskEmpty, maskAttr1} strictly raises every sender type's equilibrium payoff.
 
 review:
   status: "self-assessed"
   reviewers: []
   notes: >-
     Human author self-assessment by Aleksei Voskresenskii: audited all game definitions, subadditive
-    mask costs, FTC silence-simplex integrals, and unified CarbonInstance statements in
-    Challenge.lean, verified zero sorry, zero native_decide, and standard axioms only, and checked
-    Challenge-Solution compatibility via lake comparator.
+    mask costs, unconditional n-attribute Verrecchia slope and silence-equilibrium theorems, and
+    the unified single-game 4-mask Farrell/menu PBE statements in Challenge.lean, verified zero
+    sorry, zero native_decide, and standard axioms only, and checked Challenge-Solution
+    compatibility via lake comparator.
 
 alignment:
   namespace: "MultiattrDisclosure"
@@ -144,16 +151,16 @@ alignment:
       module: "Solution"
       status: "proved"
       note: "Proves PBE G p (fun _ => univ) <-> Marginal G p, mask-cost subadditivity and unraveling failure on subadditiveBundleGame, and ThreeAtom.MixedPBE pi <-> 2*pi_0 < pi_1 or 5*pi_0 + 2*pi_1 < pi_2."
-    - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Section 3: FTC Verrecchia silence-pool phase transition, weak-endpoint sharpness, and concrete K = 2, 3 uniform and K = 2 linear laws)"
+    - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Section 3: unconditional general n-attribute Verrecchia origin-slope identity phi'(0) = gamma_n, Bayesian silence-equilibrium characterization, and concrete [0, 10] laws)"
       lean: "MultiattrDisclosure.verrecchia_ftc_phase_transition_and_three_concrete_laws"
       module: "Solution"
       status: "proved"
-      note: "Proves supercritical interior fixed-point existence, uniform weak-endpoint counterexample, and FTC evaluations of gamma, HasDerivAt, unraveling, and unique interior fixed points on U (K = 2, 3) and linearLaw (K = 2)."
-    - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Sections 4-5: unified 2^[2] Carbon baseline cutoff, 63/20 second-attribute threshold, 4-channel Farrell failure, and 2-item Bayesian menu-neologism equilibrium)"
+      note: "Proves SilencePrefers <-> excessSum <= delta, unconditional HasDerivAt (phi L n) (gamma L n) 0 and interior IsSilenceEquilibrium for all IsValidIID L when gamma > 1, plus concrete U (K = 2, 3) and linearLaw (K = 2) evaluations."
+    - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Sections 4-5: single-game 4-mask strict PBE, complete 4-channel Farrell neologism failure, strictly improving 2-item menu PBE, and MenuStability)"
       lean: "MultiattrDisclosure.unified_carbon_game_farrell_failure_and_menu_equilibrium"
       module: "Solution"
       status: "proved"
-      note: "Proves baseline cutoffP identity, NoProfitableRevealY <-> 63/20 <= c_2, 4-channel Farrell neologism impossibility, MenuStability, and verified 2-item IsBayesianMenuEquilibrium on CarbonUnified.CarbonInstance."
+      note: "Proves inside one shared 4-mask game carbonGame4 a c_2 that carbonBaseStrat4 is a strict PBE using all 4 masks, all 4 Farrell neologism channels fail relative to it, and carbonMenuStrat4 ({maskEmpty, maskAttr1}) is a strict PBE strictly improving every type's payoff."
 
 acknowledgements: >-
   Lean 4 (v4.37.1), Mathlib4, leanprover/comparator, and the Palomar Registry maintainers.
