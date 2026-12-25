@@ -27,6 +27,91 @@ noncomputable section
 open MeasureTheory Filter Topology
 open scoped BigOperators Classical
 
+abbrev Mask (k : ℕ) := Finset (Fin k)
+
+structure Game (k : ℕ) (T : Type) where
+  weight : T → ℝ
+  val : T → Fin k → ℝ
+  cost : Mask k → ℝ
+  positive : ∀ t, 0 < weight t
+
+section FiniteGameDefs
+variable {k : ℕ} {T : Type}
+
+def Total (v : T → Fin k → ℝ) (t : T) : ℝ :=
+  ∑ i, v t i
+
+def Same (v : T → Fin k → ℝ) (s : Mask k) (t u : T) : Prop :=
+  ∀ i ∈ s, v t i = v u i
+
+def Clear [Fintype T] (w V : T → ℝ) (A : T → Prop) (q : ℝ) : Prop :=
+  (∑ t, if A t then w t * (V t - q) else 0) = 0
+
+abbrev Menu (k : ℕ) (T : Type) := T → Mask k → ℝ
+
+def net (c : Mask k → ℝ) (P : Menu k T) (t : T) (s : Mask k) : ℝ :=
+  P t s - c s
+
+def Pool (v : T → Fin k → ℝ) (C : T → Mask k)
+    (t : T) (s : Mask k) : Set T :=
+  {u | C u = s ∧ Same v s t u}
+
+structure IsBayesianMenuEquilibrium [Fintype T]
+    (w : T → ℝ) (v : T → Fin k → ℝ) (c : Mask k → ℝ)
+    (P : Menu k T) (C : T → Mask k) : Prop where
+  coherent : ∀ t u s, Same v s t u → P t s = P u s
+  supported : ∀ t s, ∃ u z,
+    Same v s t u ∧ Same v s t z ∧
+      Total v u ≤ P t s ∧ P t s ≤ Total v z
+  optimal : ∀ t s, net c P t s ≤ net c P t (C t)
+  bayes : ∀ t, Clear w (Total v) (fun u => u ∈ Pool v C t (C t)) (P t (C t))
+
+def PBE [Fintype T] (G : Game k T) (P : Menu k T) (C : T → Mask k) : Prop :=
+  IsBayesianMenuEquilibrium G.weight G.val G.cost P C
+
+structure Floor (G : Game k T) (p : Menu k T) : Prop where
+  coherent : ∀ t u s, Same G.val s t u → p t s = p u s
+  attained : ∀ t s, ∃ u, Same G.val s t u ∧ Total G.val u = p t s
+  lower : ∀ t s u, Same G.val s t u → p t s ≤ Total G.val u
+
+def Marginal (G : Game k T) (p : Menu k T) : Prop :=
+  ∀ t s, G.cost Finset.univ - G.cost s ≤ Total G.val t - p t s
+
+end FiniteGameDefs
+
+def bundleCost (x y : ℝ) : ℝ := (x + y) / 5 + 9 * min x y / 10
+
+def maskCost (s : Mask 2) : ℝ :=
+  bundleCost 1 1 -
+    bundleCost (if 0 ∈ s then 0 else 1) (if 1 ∈ s then 0 else 1)
+
+def subadditiveBundleGame : Game 2 (Fin 2 × Fin 2) where
+  weight := fun _ => 1 / 4
+  val := fun t i => if i = 0 then (t.1.val : ℝ) else (t.2.val : ℝ)
+  cost := maskCost
+  positive := fun _ => div_pos zero_lt_one four_pos
+
+namespace ThreeAtom
+
+structure BestReply (v s P : ℚ) : Prop where
+  nonneg : 0 ≤ s
+  le_one : s ≤ 1
+  silent : 0 < s → v - 1 ≤ P
+  disclose : s < 1 → P ≤ v - 1
+
+structure IsPBE (π : Fin 3 → ℚ) (x y z P : ℚ) : Prop where
+  br₀ : BestReply 1 x P
+  br₁ : BestReply 4 y P
+  br₂ : BestReply 7 z P
+  bayes : P * (π 0 * x + π 1 * y + π 2 * z) =
+    π 0 * x * 1 + π 1 * y * 4 + π 2 * z * 7
+
+def MixedPBE (π : Fin 3 → ℚ) : Prop :=
+  ∃ x y z P, IsPBE π x y z P ∧
+    ((0 < x ∧ x < 1) ∨ (0 < y ∧ y < 1) ∨ (0 < z ∧ z < 1))
+
+end ThreeAtom
+
 section Sec1
 variable {k : ℕ} {T : Type}
 lemma same_refl (v : T → Fin k → ℝ) (s : Mask k) (t : T) :

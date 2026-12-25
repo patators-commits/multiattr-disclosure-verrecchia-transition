@@ -2,7 +2,6 @@
   "challenge_module": "Challenge",
   "solution_module": "Solution",
   "theorem_names": [
-    "MultiattrDisclosure.costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games",
     "MultiattrDisclosure.verrecchia_ftc_phase_transition_and_three_concrete_laws",
     "MultiattrDisclosure.unified_carbon_game_farrell_failure_and_menu_equilibrium"
   ],

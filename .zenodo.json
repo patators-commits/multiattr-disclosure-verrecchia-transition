@@ -1,0 +1,40 @@
+{
+  "title": "Multi-Attribute Verifiable Disclosure on 2^[K]: Unconditional Verrecchia Origin-Slope Phase Transitions and Single-Game Menu-Neologism Resolution",
+  "upload_type": "software",
+  "description": "<p>Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide) of multi-attribute costly verifiable disclosure on 2^[K] (adapting Voskresenskii, doi:10.5281/zenodo.25430045, and Chapter 4 of doi:10.5281/zenodo.25601139): (1) Unconditional general n-attribute Verrecchia origin-slope theorem and silence-equilibrium phase transition: for every valid differentiable i.i.d. law IsValidIID L and every n, proves sender silence preference across all 2^n masks (SilencePrefers L n x (n*p + delta) &lt;-&gt; excessSum L n x &lt;= delta), proves agreement of the normalized silenceIntegral operator phi and clamped physical Bayesian operator physPhi on delta &lt;= B - tau, proves unconditionally phi L n 0 = 0, physPhi L n 0 = 0, HasDerivAt (phi L n) (gamma L n) 0, and HasDerivAt (physPhi L n) (gamma L n) 0 directly from IsValidIID L (using only continuity of f), proves automatic terminal contraction physPhi L n (n*(B - p)) &lt; n*(B - p) and unconditional interior Bayesian silence-equilibrium existence whenever 1 &lt; gamma L n, and evaluates three concrete [0, 10] laws via FTC (K = 2 uniform gamma = 1 unraveling; K = 3 uniform gamma = 3/2 unique interior fixed point PU3(r) = 0; K = 2 linear density f(x) = x/50, gamma = 4/3 unique interior fixed point PL2(r) = 0); and (2) Single-game 2^[2] verifiable disclosure resolution (carbonGame4 a c_2 on FourMask = Bool x Bool): formalizes one shared 4-mask verifiable disclosure game in which the baseline strategy profile is a verified strict PBE (IsStrictPBE4) using all four masks on path, every single-message Farrell neologism across all four masks fails credibility relative to that exact baseline equilibrium, and a feasible 2-item menu strategy ({maskEmpty, maskAttr1}) in the exact same game forms a strict PBE strictly increasing every sender type&#x27;s payoff and ex-ante welfare, paired with general Bayesian MenuStability (NoBoundaryTie -&gt; StrictPool = Pool).</p><p>Verified in Lean 4.37.1 + Mathlib v4.37.1 with zero <code>sorry</code> and zero <code>native_decide</code> across three independent Lean 4 kernels (<code>Lean v4.37.1</code>, <code>con-ron</code>, and <code>NanoDa</code>) via <code>lake comparator</code>, connected to the Action Sufficiency formal research program (<a href=\"https://doi.org/10.5281/zenodo.25601139\">doi:10.5281/zenodo.25601139</a>).</p>",
+  "creators": [
+    {
+      "name": "Voskresenskii, Aleksei",
+      "affiliation": "Independent Researcher",
+      "orcid": "0009-0001-8385-9704"
+    }
+  ],
+  "license": "Apache-2.0",
+  "keywords": [
+    "Lean 4",
+    "Mathlib",
+    "formal verification",
+    "Action Sufficiency Theory",
+    "econ.TH",
+    "cs.GT",
+    "MSC 91A28",
+    "MSC 91B44"
+  ],
+  "related_identifiers": [
+    {
+      "identifier": "10.5281/zenodo.25601139",
+      "relation": "references",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "10.5281/zenodo.25430045",
+      "relation": "isSupplementTo",
+      "scheme": "doi"
+    },
+    {
+      "identifier": "https://github.com/patators-commits/multiattr-disclosure-verrecchia-transition",
+      "relation": "isSupplementTo",
+      "scheme": "url"
+    }
+  ]
+}

@@ -2,19 +2,12 @@
 version: "v0.4"
 
 project:
-  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Costly Subadditive & 3-Atom Game Obstructions, Unconditional Verrecchia Origin-Slope Phase Transitions, and Single-Game Menu-Neologism Resolution"
+  name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Unconditional Verrecchia Origin-Slope Phase Transitions and Single-Game Menu-Neologism Resolution"
   description: >-
     Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide)
     of multi-attribute costly verifiable disclosure on 2^[K] (adapting Voskresenskii,
     doi:10.5281/zenodo.25430045, and Chapter 4 of doi:10.5281/zenodo.25601139):
-    (1) Finite multi-attribute skeptical-floor PBE unraveling equivalence (PBE G p (fun _ => univ)
-    iff Marginal G p), an explicit 2^[2] mask-cost game subadditiveBundleGame with proved mask-cost
-    subadditivity (maskCost (s union t) <= maskCost s + maskCost t and strict bundle discount
-    maskCost univ < maskCost {0} + maskCost {1}) in which full unraveling fails, and exact
-    mixed-equilibrium characterization in the 3-atom costly disclosure game
-    (ThreeAtom.MixedPBE pi <-> 2*pi_0 < pi_1 or 5*pi_0 + 2*pi_1 < pi_2, ruling out mixed PBE on
-    the uniform prior);
-    (2) Unconditional general n-attribute Verrecchia origin-slope theorem and silence-equilibrium
+    (1) Unconditional general n-attribute Verrecchia origin-slope theorem and silence-equilibrium
     phase transition: for every valid differentiable i.i.d. law IsValidIID L and every n, proves
     sender silence preference across all 2^n masks (SilencePrefers L n x (n*p + delta) <->
     excessSum L n x <= delta), proves agreement of the normalized silenceIntegral operator phi and
@@ -26,7 +19,7 @@ project:
     concrete [0, 10] laws via FTC (K = 2 uniform gamma = 1 unraveling; K = 3 uniform gamma = 3/2
     unique interior fixed point PU3(r) = 0; K = 2 linear density f(x) = x/50, gamma = 4/3 unique
     interior fixed point PL2(r) = 0); and
-    (3) Single-game 2^[2] verifiable disclosure resolution (carbonGame4 a c_2 on FourMask =
+    (2) Single-game 2^[2] verifiable disclosure resolution (carbonGame4 a c_2 on FourMask =
     Bool x Bool): formalizes one shared 4-mask verifiable disclosure game in which the baseline
     strategy profile is a verified strict PBE (IsStrictPBE4) using all four masks on path, every
     single-message Farrell neologism across all four masks fails credibility relative to that
@@ -54,11 +47,9 @@ sources:
     license: "CC-BY-4.0"
     author_endorsement: "participated"
     note: >-
-      Formalizes the multi-attribute verifiable-disclosure PBE unraveling characterization,
-      strictly subadditive bundle-cost unraveling failure, 3-atom mixed-PBE characterization,
-      unconditional n-attribute derivation of phi'(0) = gamma_n and interior Bayesian silence
-      equilibria from IsValidIID L, and the unified single-game 4-mask Farrell neologism failure
-      and strictly Pareto-improving 2-item menu PBE.
+      Formalizes the unconditional n-attribute derivation of phi'(0) = gamma_n and interior
+      Bayesian silence equilibria from IsValidIID L, together with the unified single-game 4-mask
+      Farrell neologism failure and strictly Pareto-improving 2-item menu PBE.
   - title: "Discretionary Disclosure"
     authors:
       - "Robert E. Verrecchia"
@@ -82,9 +73,8 @@ related_formalizations: []
 
 status:
   scope: >-
-    Complete sorry-free formalization of all three flagship theorems in Challenge.lean
-    (costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games,
-    verrecchia_ftc_phase_transition_and_three_concrete_laws, and
+    Complete sorry-free formalization of both flagship theorems in Challenge.lean
+    (verrecchia_ftc_phase_transition_and_three_concrete_laws and
     unified_carbon_game_farrell_failure_and_menu_equilibrium) using zero sorry, zero
     native_decide, and only standard Lean axioms [propext, Classical.choice, Quot.sound].
   sorry_count: 0
@@ -123,12 +113,12 @@ automation:
 
 fidelity:
   divergences: >-
-    (1) In Theorem 2, both the normalized iterated integral operator phi and the support-clamped
+    (1) In Theorem 1, both the normalized iterated integral operator phi and the support-clamped
     physical Bayesian silence operator physPhi are formalized, proving agreement on delta <= B - tau,
     unconditional origin derivative gamma(L, n) at 0 for all IsValidIID L and n, and unconditional
     saturation physPhi(n*(B - p)) = n*(E[X] - p) < n*(B - p) yielding interior Bayesian silence
     equilibria whenever gamma(L, n) > 1.
-    (2) In Theorem 3, the 4-channel Farrell neologism failure and 2-item menu resolution are
+    (2) In Theorem 2, the 4-channel Farrell neologism failure and 2-item menu resolution are
     formalized within one shared finite 4-mask verifiable disclosure game carbonGame4 a c_2
     (0 <= a <= 1, 63/20 < c_2 < 199/60) where all four masks are active in the baseline strict PBE
     and the 2-item menu {maskEmpty, maskAttr1} strictly raises every sender type's equilibrium payoff.
@@ -137,20 +127,15 @@ review:
   status: "self-assessed"
   reviewers: []
   notes: >-
-    Human author self-assessment by Aleksei Voskresenskii: audited all game definitions, subadditive
-    mask costs, unconditional n-attribute Verrecchia slope and silence-equilibrium theorems, and
-    the unified single-game 4-mask Farrell/menu PBE statements in Challenge.lean, verified zero
-    sorry, zero native_decide, and standard axioms only, and checked Challenge-Solution
-    compatibility via lake comparator.
+    Human author self-assessment by Aleksei Voskresenskii: audited all game definitions,
+    unconditional n-attribute Verrecchia slope and silence-equilibrium theorems, and the unified
+    single-game 4-mask Farrell/menu PBE statements in Challenge.lean, verified zero sorry, zero
+    native_decide, and standard axioms only, and checked Challenge-Solution compatibility via
+    lake comparator.
 
 alignment:
   namespace: "MultiattrDisclosure"
   statements:
-    - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Section 2: skeptical-floor PBE unraveling, strictly subadditive 2^[2] mask-cost unraveling failure, and 3-atom mixed-PBE characterization)"
-      lean: "MultiattrDisclosure.costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games"
-      module: "Solution"
-      status: "proved"
-      note: "Proves PBE G p (fun _ => univ) <-> Marginal G p, mask-cost subadditivity and unraveling failure on subadditiveBundleGame, and ThreeAtom.MixedPBE pi <-> 2*pi_0 < pi_1 or 5*pi_0 + 2*pi_1 < pi_2."
     - source: "Voskresenskii (doi:10.5281/zenodo.25430045, Section 3: unconditional general n-attribute Verrecchia origin-slope identity phi'(0) = gamma_n, Bayesian silence-equilibrium characterization, and concrete [0, 10] laws)"
       lean: "MultiattrDisclosure.verrecchia_ftc_phase_transition_and_three_concrete_laws"
       module: "Solution"

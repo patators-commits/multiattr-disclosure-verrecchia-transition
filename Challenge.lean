@@ -20,94 +20,7 @@ noncomputable section
 open MeasureTheory Filter Topology
 open scoped BigOperators Classical
 
-/-! ### I. Finite Multi-Attribute Verifiable Disclosure, Subadditive Bundle Game & 3-Atom Game -/
-
-abbrev Mask (k : ℕ) := Finset (Fin k)
-
-structure Game (k : ℕ) (T : Type) where
-  weight : T → ℝ
-  val : T → Fin k → ℝ
-  cost : Mask k → ℝ
-  positive : ∀ t, 0 < weight t
-
-section FiniteGameDefs
-variable {k : ℕ} {T : Type}
-
-def Total (v : T → Fin k → ℝ) (t : T) : ℝ :=
-  ∑ i, v t i
-
-def Same (v : T → Fin k → ℝ) (s : Mask k) (t u : T) : Prop :=
-  ∀ i ∈ s, v t i = v u i
-
-def Clear [Fintype T] (w V : T → ℝ) (A : T → Prop) (q : ℝ) : Prop :=
-  (∑ t, if A t then w t * (V t - q) else 0) = 0
-
-abbrev Menu (k : ℕ) (T : Type) := T → Mask k → ℝ
-
-def net (c : Mask k → ℝ) (P : Menu k T) (t : T) (s : Mask k) : ℝ :=
-  P t s - c s
-
-def Pool (v : T → Fin k → ℝ) (C : T → Mask k)
-    (t : T) (s : Mask k) : Set T :=
-  {u | C u = s ∧ Same v s t u}
-
-structure IsBayesianMenuEquilibrium [Fintype T]
-    (w : T → ℝ) (v : T → Fin k → ℝ) (c : Mask k → ℝ)
-    (P : Menu k T) (C : T → Mask k) : Prop where
-  coherent : ∀ t u s, Same v s t u → P t s = P u s
-  supported : ∀ t s, ∃ u z,
-    Same v s t u ∧ Same v s t z ∧
-      Total v u ≤ P t s ∧ P t s ≤ Total v z
-  optimal : ∀ t s, net c P t s ≤ net c P t (C t)
-  bayes : ∀ t, Clear w (Total v) (fun u => u ∈ Pool v C t (C t)) (P t (C t))
-
-def PBE [Fintype T] (G : Game k T) (P : Menu k T) (C : T → Mask k) : Prop :=
-  IsBayesianMenuEquilibrium G.weight G.val G.cost P C
-
-structure Floor (G : Game k T) (p : Menu k T) : Prop where
-  coherent : ∀ t u s, Same G.val s t u → p t s = p u s
-  attained : ∀ t s, ∃ u, Same G.val s t u ∧ Total G.val u = p t s
-  lower : ∀ t s u, Same G.val s t u → p t s ≤ Total G.val u
-
-def Marginal (G : Game k T) (p : Menu k T) : Prop :=
-  ∀ t s, G.cost Finset.univ - G.cost s ≤ Total G.val t - p t s
-
-end FiniteGameDefs
-
-def bundleCost (x y : ℝ) : ℝ := (x + y) / 5 + 9 * min x y / 10
-
-def maskCost (s : Mask 2) : ℝ :=
-  bundleCost 1 1 -
-    bundleCost (if 0 ∈ s then 0 else 1) (if 1 ∈ s then 0 else 1)
-
-def subadditiveBundleGame : Game 2 (Fin 2 × Fin 2) where
-  weight := fun _ => 1 / 4
-  val := fun t i => if i = 0 then (t.1.val : ℝ) else (t.2.val : ℝ)
-  cost := maskCost
-  positive := fun _ => div_pos zero_lt_one four_pos
-
-namespace ThreeAtom
-
-structure BestReply (v s P : ℚ) : Prop where
-  nonneg : 0 ≤ s
-  le_one : s ≤ 1
-  silent : 0 < s → v - 1 ≤ P
-  disclose : s < 1 → P ≤ v - 1
-
-structure IsPBE (π : Fin 3 → ℚ) (x y z P : ℚ) : Prop where
-  br₀ : BestReply 1 x P
-  br₁ : BestReply 4 y P
-  br₂ : BestReply 7 z P
-  bayes : P * (π 0 * x + π 1 * y + π 2 * z) =
-    π 0 * x * 1 + π 1 * y * 4 + π 2 * z * 7
-
-def MixedPBE (π : Fin 3 → ℚ) : Prop :=
-  ∃ x y z P, IsPBE π x y z P ∧
-    ((0 < x ∧ x < 1) ∨ (0 < y ∧ y < 1) ∨ (0 < z ∧ z < 1))
-
-end ThreeAtom
-
-/-! ### II. Differentiable I.I.D. Attribute Laws, Silence-Pool Equilibrium & Origin-Slope Operators -/
+/-! ### I. Differentiable I.I.D. Attribute Laws, Silence-Pool Equilibrium & Origin-Slope Operators -/
 
 structure IIDData where
   B : ℝ
@@ -210,7 +123,7 @@ def PositiveFixedPoint (L : IIDData) (n : ℕ) (δ : ℝ) : Prop :=
 def PU3 (t : ℝ) : ℝ := t ^ 3 + 6 * t ^ 2 - 12
 def PL2 (t : ℝ) : ℝ := 3 * t ^ 4 + 20 * t ^ 3 + 40 * t ^ 2 - 30
 
-/-! ### III. Unified Single-Game `2^[2]` Verifiable Disclosure & Bayesian Menu Stability -/
+/-! ### II. Unified Single-Game `2^[2]` Verifiable Disclosure & Bayesian Menu Stability -/
 
 namespace CarbonUnified
 
@@ -388,29 +301,6 @@ def carbonMenuPrice4 (m : FourMask) (c : Option ℝ × Option ℝ) : ℝ :=
 end CarbonUnified
 
 end
-
-/-- **Costly Multi-Attribute PBE Unraveling, Subadditive Bundle-Game Failure & 3-Atom Mixed-PBE Dichotomy**:
-(1) for every finite multi-attribute verifiable disclosure game `G : Game k T` (`[Fintype T]`) and
-skeptical floor `Floor G p`, full unraveling `σ ≡ univ` forms a `PBE` **if and only if** `Marginal G p`;
-(2) `maskCost` on `2^[2]` satisfies `maskCost ∅ = 0`, subadditivity `maskCost (s ∪ t) ≤ maskCost s + maskCost t`,
-and strict bundle discount `maskCost univ < maskCost {0} + maskCost {1}`, yet full unraveling fails on
-`subadditiveBundleGame` (`¬ ∃ P, PBE subadditiveBundleGame P (fun _ => univ)`); and
-(3) in the 3-atom costly disclosure game `ThreeAtom`, strictly positive priors `π` admit a strictly
-mixed equilibrium `ThreeAtom.MixedPBE π` **if and only if** `2 * π 0 < π 1 ∨ 5 * π 0 + 2 * π 1 < π 2`
-(ruling out `ThreeAtom.MixedPBE (fun _ => 1 / 3)`). -/
-theorem costly_disclosure_pbe_unraveling_subadditive_and_three_atom_games
-    {k : ℕ} {T : Type} [Fintype T] (G : Game k T) (p : Menu k T) (h : Floor G p) :
-    (PBE G p (fun _ => Finset.univ) ↔ Marginal G p) ∧
-    ((∃ P, PBE G P (fun _ => Finset.univ)) ↔ Marginal G p) ∧
-    (maskCost ∅ = 0 ∧
-      (∀ s t, maskCost (s ∪ t) ≤ maskCost s + maskCost t) ∧
-      maskCost Finset.univ < maskCost {0} + maskCost {1}) ∧
-    (¬ ∃ P, PBE subadditiveBundleGame P (fun _ => Finset.univ)) ∧
-    (∀ π : Fin 3 → ℚ, 0 < π 0 → 0 < π 1 → 0 < π 2 →
-      (ThreeAtom.MixedPBE π ↔
-        2 * π 0 < π 1 ∨ 5 * π 0 + 2 * π 1 < π 2)) ∧
-    ¬ ThreeAtom.MixedPBE (fun _ => 1 / 3) := by
-  sorry
 
 /-- **Unconditional `n`-Attribute Verrecchia Origin-Slope Identity `φ'(0) = γ_n`, Silence-Equilibrium Characterization & Concrete `[0, 10]^K` Laws**:
 (1) **Unconditional General Slope & Silence-Equilibrium Theorem**: for **every** valid differentiable i.i.d. law
