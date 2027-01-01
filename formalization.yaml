@@ -4,28 +4,40 @@ version: "v0.4"
 project:
   name: "Multi-Attribute Verifiable Disclosure on 2^[K]: Unconditional Verrecchia Origin-Slope Phase Transitions and Single-Game Menu-Neologism Resolution"
   description: >-
-    Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry, zero native_decide)
-    of multi-attribute costly verifiable disclosure on 2^[K] (adapting Voskresenskii,
-    doi:10.5281/zenodo.25430045, and Chapter 4 of doi:10.5281/zenodo.25601139):
+    Unconditional Lean 4.37.1 + Mathlib v4.37.1 formalization (zero sorry in Solution and proof
+    modules, zero native_decide) of multi-attribute costly verifiable disclosure on 2^[K]
+    (adapting Voskresenskii, doi:10.5281/zenodo.25430045, which expands and refines the
+    multi-attribute disclosure framework introduced in Chapter 4 of doi:10.5281/zenodo.25601139):
     (1) Unconditional general n-attribute Verrecchia origin-slope theorem and silence-equilibrium
     phase transition: for every valid differentiable i.i.d. law IsValidIID L and every n, proves
     sender silence preference across all 2^n masks (SilencePrefers L n x (n*p + delta) <->
-    excessSum L n x <= delta), proves agreement of the normalized silenceIntegral operator phi and
-    clamped physical Bayesian operator physPhi on delta <= B - tau, proves unconditionally
-    phi L n 0 = 0, physPhi L n 0 = 0, HasDerivAt (phi L n) (gamma L n) 0, and
-    HasDerivAt (physPhi L n) (gamma L n) 0 directly from IsValidIID L (using only continuity of f),
-    proves automatic terminal contraction physPhi L n (n*(B - p)) < n*(B - p) and unconditional
-    interior Bayesian silence-equilibrium existence whenever 1 < gamma L n, and evaluates three
-    concrete [0, 10] laws via FTC (K = 2 uniform gamma = 1 unraveling; K = 3 uniform gamma = 3/2
-    unique interior fixed point PU3(r) = 0; K = 2 linear density f(x) = x/50, gamma = 4/3 unique
-    interior fixed point PL2(r) = 0); and
+    excessSum L n x <= delta for delta >= 0), proves algebraic agreement of the normalized
+    silenceIntegral operator phi and clamped operator physPhi on delta <= B - tau (carrying its
+    physical Bayesian conditional-mean interpretation on 0 <= delta <= B - tau, whereas for
+    delta < 0 the silence pool is empty and the equality concerns signed interval-integral
+    extensions of both formulas), proves unconditionally phi L n 0 = 0, physPhi L n 0 = 0,
+    HasDerivAt (phi L n) (gamma L n) 0, and HasDerivAt (physPhi L n) (gamma L n) 0 directly from
+    IsValidIID L (using only continuity of f), proves strict terminal contraction
+    physPhi L n (n*(B - p)) < n*(B - p) for 1 <= n and unconditional interior Bayesian
+    silence-equilibrium existence whenever 1 <= n and 1 < gamma L n, and evaluates three concrete
+    [0, 10] laws via FTC: K = 2 uniform gamma = 1 positive-premium unraveling Unravels U 2
+    (defined as the strict inequality phi U 2 delta < delta on 0 < delta <= 6 ruling out positive
+    silence-premium fixed points, while the zero-premium equilibrium at price 4 still retains a
+    silence pool of probability 4/25), K = 3 uniform gamma = 3/2 unique interior fixed point
+    PU3(r) = 0, and K = 2 linear density f(x) = x/50, gamma = 4/3 unique interior fixed point
+    PL2(r) = 0; and
     (2) Single-game 2^[2] verifiable disclosure resolution (carbonGame4 a c_2 on FourMask =
     Bool x Bool): formalizes one shared 4-mask verifiable disclosure game in which the baseline
     strategy profile is a verified strict PBE (IsStrictPBE4) using all four masks on path, every
     single-message Farrell neologism across all four masks fails credibility relative to that
     exact baseline equilibrium, and a feasible 2-item menu strategy ({maskEmpty, maskAttr1}) in
     the exact same game forms a strict PBE strictly increasing every sender type's payoff and
-    ex-ante welfare, paired with general Bayesian MenuStability (NoBoundaryTie -> StrictPool = Pool).
+    ex-ante welfare, paired with general finite-type MenuStability (proving StrictPool = Pool and
+    matching bayesPoolMean for any improved menu item with nonempty pool under pointwise weak
+    posted-value improvement A <= B, optimal baseline choices, IsBayesianMenuEquilibrium, and
+    NoBoundaryTie; its physical Bayesian posterior interpretation applies when w consists of
+    nonnegative prior weights with strictly positive total weight on the nonempty pools whose
+    posterior means are evaluated).
   authors:
     - "Aleksei Voskresenskii"
   license: "Apache-2.0"
@@ -47,9 +59,27 @@ sources:
     license: "CC-BY-4.0"
     author_endorsement: "participated"
     note: >-
-      Formalizes the unconditional n-attribute derivation of phi'(0) = gamma_n and interior
-      Bayesian silence equilibria from IsValidIID L, together with the unified single-game 4-mask
-      Farrell neologism failure and strictly Pareto-improving 2-item menu PBE.
+      Primary standalone preprint adapted by this formalization: expands Chapter 4 of
+      doi:10.5281/zenodo.25601139 with the unconditional n-attribute derivation of
+      phi'(0) = gamma_n and interior Bayesian silence equilibria from IsValidIID L via the
+      clamped physical convolution operator physPhi, together with the unified single-game
+      4-mask Farrell neologism failure and strictly Pareto-improving 2-item menu PBE.
+  - title: "Action Sufficiency under Bounded Observation, State, and Verification Budgets (Chapter 4: Multi-Attribute Costly Verifiable Disclosure and Menu Equilibria)"
+    authors:
+      - "Aleksei Voskresenskii"
+    id: "https://doi.org/10.5281/zenodo.25601139"
+    type: "paper"
+    location: "Zenodo Monograph doi:10.5281/zenodo.25601139 (Concept DOI 10.5281/zenodo.25601138, December 2026), Chapter 4"
+    relationship: "adapts"
+    license: "CC-BY-4.0"
+    author_endorsement: "participated"
+    note: >-
+      Foundational monograph chapter introducing the 2^[K] subset-mask costly disclosure
+      model, the K * gamma_1 > 1 origin-slope threshold criterion, concrete [0, 10]^K
+      uniform and linear-density laws, Farrell single-message neologism failure, and
+      Bayesian menu-equilibrium stability, which doi:10.5281/zenodo.25430045 and this
+      Lean development refine into unconditional IsValidIID and single-game carbonGame4
+      theorems.
   - title: "Discretionary Disclosure"
     authors:
       - "Robert E. Verrecchia"
@@ -73,10 +103,12 @@ related_formalizations: []
 
 status:
   scope: >-
-    Complete sorry-free formalization of both flagship theorems in Challenge.lean
+    Complete sorry-free proofs in Solution and MultiattrDisclosure.* of both flagship
+    theorems declared (with deliberate sorry placeholders) in Challenge.lean
     (verrecchia_ftc_phase_transition_and_three_concrete_laws and
-    unified_carbon_game_farrell_failure_and_menu_equilibrium) using zero sorry, zero
-    native_decide, and only standard Lean axioms [propext, Classical.choice, Quot.sound].
+    unified_carbon_game_farrell_failure_and_menu_equilibrium), verified via lake comparator
+    using zero sorry in Solution and proof modules, zero native_decide, and only standard
+    Lean axioms [propext, Classical.choice, Quot.sound].
   sorry_count: 0
   sorry_in_definitions: 0
   axioms:
@@ -113,15 +145,21 @@ automation:
 
 fidelity:
   divergences: >-
-    (1) In Theorem 1, both the normalized iterated integral operator phi and the support-clamped
-    physical Bayesian silence operator physPhi are formalized, proving agreement on delta <= B - tau,
-    unconditional origin derivative gamma(L, n) at 0 for all IsValidIID L and n, and unconditional
-    saturation physPhi(n*(B - p)) = n*(E[X] - p) < n*(B - p) yielding interior Bayesian silence
-    equilibria whenever gamma(L, n) > 1.
-    (2) In Theorem 2, the 4-channel Farrell neologism failure and 2-item menu resolution are
-    formalized within one shared finite 4-mask verifiable disclosure game carbonGame4 a c_2
-    (0 <= a <= 1, 63/20 < c_2 < 199/60) where all four masks are active in the baseline strict PBE
-    and the 2-item menu {maskEmpty, maskAttr1} strictly raises every sender type's equilibrium payoff.
+    (1) In Theorem 1 (verrecchia_ftc_phase_transition_and_three_concrete_laws), both the
+    normalized iterated integral operator phi and the support-clamped operator physPhi are
+    formalized, proving algebraic agreement on delta <= B - tau (whose physical Bayesian
+    conditional-mean interpretation applies on 0 <= delta <= B - tau, while for delta < 0 the
+    silence pool is empty and the equality holds for the signed interval-integral extensions of
+    the formulas), unconditional origin derivative gamma(L, n) at 0 for all IsValidIID L and n,
+    and strict terminal contraction physPhi L n (n*(B - p)) < n*(B - p) for 1 <= n yielding
+    interior Bayesian silence equilibria whenever 1 <= n and gamma(L, n) > 1.
+    (2) In Theorem 2 (unified_carbon_game_farrell_failure_and_menu_equilibrium), the 4-channel
+    Farrell neologism failure and 2-item menu resolution are formalized within one shared finite
+    4-mask verifiable disclosure game carbonGame4 a c_2 (0 <= a <= 1, 63/20 < c_2 < 199/60, with
+    strictly positive type weights enforced by IsStrictPBE4); in the general MenuStability clause,
+    bayesPoolMean uses Lean's totalized division over arbitrary real weights w and checks pool
+    nonemptiness, so its interpretation as a Bayesian posterior mean requires nonnegative prior
+    weights w with strictly positive total weight on the nonempty pools whose means are used.
 
 review:
   status: "self-assessed"
@@ -129,9 +167,9 @@ review:
   notes: >-
     Human author self-assessment by Aleksei Voskresenskii: audited all game definitions,
     unconditional n-attribute Verrecchia slope and silence-equilibrium theorems, and the unified
-    single-game 4-mask Farrell/menu PBE statements in Challenge.lean, verified zero sorry, zero
-    native_decide, and standard axioms only, and checked Challenge-Solution compatibility via
-    lake comparator.
+    single-game 4-mask Farrell/menu PBE statements in Challenge.lean, verified zero sorry across
+    Solution and all proof modules, zero native_decide, and standard axioms only, and checked
+    Challenge-Solution compatibility via lake comparator.
 
 alignment:
   namespace: "MultiattrDisclosure"
